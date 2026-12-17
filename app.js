@@ -68,9 +68,11 @@ if($("#product")){
   $("#add").textContent="Add to cart"};
 }
 function draw(){
- $("#items").innerHTML=cart.map((x,n)=>`<div class="line"><div style="width:70px">${art(P[x.i],x.color)}</div><b style="margin-right:auto">${P[x.i].n}, ${x.size}</b><span>$${P[x.i].p}</span><button data-n="${n}">Remove</button></div>`).join("")||'<p>Your cart is empty. <a href="shop.html"><u>Go to the shop</u></a></p>';
- $("#total").textContent="$"+cart.reduce((a,x)=>a+P[x.i].p,0);$("form").hidden=!cart.length;
+ $("#items").innerHTML=cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${["S","M","L","XL"].map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span>$${p.p}</span><button data-n="${n}">Remove</button></div>`}).join("")||'<p>Your cart is empty. <a href="shop.html"><u>Browse the shirts</u></a></p>';
+ $("#total").textContent="$"+cart.reduce((s,x)=>s+P[x.i].p,0);$("form").hidden=!cart.length;
 }
+document.addEventListener("click",e=>{const d=e.target.dataset;if(d.l){cart[d.l].color=d.c;save();draw()}});
+document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size){cart[d.size].size=e.target.value;save()}});
 if($("#items")){draw();
  $("#items").onclick=e=>{const n=e.target.dataset.n;if(n){cart.splice(n,1);save();draw()}};
  $("form").onsubmit=e=>{e.preventDefault();cart=[];save();draw();$("#items").innerHTML="<h2>Order placed. Thank you.</h2>";e.target.reset()};
@@ -95,22 +97,28 @@ if($("#filters"))$("#filters").onclick=e=>{const f=e.target.dataset.f;if(!f)retu
 
 document.querySelectorAll("nav a:not(:first-child)").forEach(l=>{if(location.pathname.endsWith(l.getAttribute("href")))l.setAttribute("aria-current","page")});
 
-document.querySelectorAll(".grid>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" data-q="${i}">Add · size M</button>`;d.prepend(l)});
-document.addEventListener("click",e=>{const b=e.target.closest(".quick");if(!b)return;const i=+b.dataset.q;cart.push({i,color:P[i].c[0],size:"M"});save();b.textContent="Added ✓";setTimeout(()=>b.textContent="Add · size M",1000)});
+document.querySelectorAll(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
+document.addEventListener("click",e=>{const b=e.target.closest(".quick");if(!b)return;const i=+b.dataset.q;cart.push({i,color:P[i].c[0],size:"M"});save();b.textContent="✓";setTimeout(()=>b.textContent="+",1000)});
 const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");see.unobserve(e.target)}}));
 document.querySelectorAll(".grid>*,main h2,.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
 
 // Record transition: the disc rolls in, covers the screen, then rolls off on the next page
+const PAGES=[["index","Home"],["shop","Shirts"],["cart","Cart"],["contact","Contact"],["privacy","Privacy"]];
+const at=u=>{const f=(u.split("/").pop().split(/[?#]/)[0]||"index.html").replace(".html","");return Math.max(0,PAGES.findIndex(p=>p[0]==(f=="product"?"shop":f)))};
 const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
-deck.innerHTML='<div class="lp"></div>';document.body.append(deck);
-try{if(sessionStorage.getItem("spin")){sessionStorage.removeItem("spin");{deck.classList.add("out");document.body.classList.add("arriving")}}}catch(e){}
+deck.innerHTML='<div class="lp"><i></i><div class="wheel">'+PAGES.map((p,i)=>`<b style="--a:${225+i*36}deg">${p[1]}</b>`).join("")+'</div></div>';document.body.append(deck);
+const turn=n=>{deck.querySelector(".wheel").style.rotate=-n*36+"deg";deck.querySelectorAll("b").forEach((b,i)=>b.classList.toggle("on",i==n))};
+try{if(sessionStorage.getItem("spin")){sessionStorage.removeItem("spin");turn(at(location.pathname));deck.classList.add("out")}}catch(e){}
 document.addEventListener("click",e=>{
  const l=e.target.closest("a[href]");
  if(!l||e.ctrlKey||e.metaKey||e.shiftKey||!/\.html/.test(l.getAttribute("href"))||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+ const here=u=>u.pathname.replace(/index\.html$/,"")+u.search;
+ if(here(l)==here(location)){e.preventDefault();scrollTo({top:0,behavior:"smooth"});return}
  e.preventDefault();try{sessionStorage.setItem("spin",1)}catch(x){}
- deck.className="deck in";document.body.classList.add("leaving");setTimeout(()=>location.href=l.href,650);
+ turn(at(location.pathname));deck.className="deck in";
+ setTimeout(()=>turn(at(l.href)),350);setTimeout(()=>location.href=l.href,1000);
 });
-addEventListener("pageshow",e=>{if(e.persisted){deck.className="deck";document.body.classList.remove("leaving")}});
+addEventListener("pageshow",e=>{if(e.persisted)deck.className="deck"});
 // cart count bumps when something lands in it
 const count=$("#count");new MutationObserver(()=>{count.classList.remove("bump");void count.offsetWidth;count.classList.add("bump")}).observe(count,{childList:true});
 if($("#product")){const id=+new URLSearchParams(location.search).get("id")||0;
@@ -133,3 +141,7 @@ if($("#items")){const f=$("form"),send=f.onsubmit;f.noValidate=true;
  f.querySelectorAll("input").forEach(i=>{i.insertAdjacentHTML("afterend",'<small class="err" aria-live="polite"></small>');i.oninput=()=>i.classList.contains("bad")&&check(i)});
  f.onsubmit=e=>{e.preventDefault();const bad=[...f.querySelectorAll("input")].filter(i=>!check(i));bad.length?bad[0].focus():send(e)};
 }
+
+if($("#filters")){const s=document.createElement("select");s.id="drop";s.setAttribute("aria-label","Filter");
+ s.innerHTML=[...$("#filters").children].map(b=>`<option value="${b.dataset.f}">${b.textContent}</option>`).join("");
+ s.value=$("#filters [aria-pressed=true]").dataset.f;s.onchange=()=>$(`[data-f="${s.value}"]`).click();$("#filters").before(s)}
