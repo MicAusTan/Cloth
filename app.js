@@ -49,8 +49,18 @@ const disc=p=>`<span class="disc" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a3
 // Photo in images/ (tee.jpg, hoodie.jpg, pants.jpg) replaces the drawing
 const pic=p=>`<div class="pic">${art(p)}<img src="images/${p.n.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc(p):""}</div>`;
 const $=s=>document.querySelector(s);
+let stock;try{stock=JSON.parse(sessionStorage.getItem("stock"))}catch(e){}
+if(!stock){const gone=Math.random()*P.length|0;stock=P.flatMap((p,i)=>["S","M","L","XL"].filter(s=>i==gone||Math.random()<.12).map(s=>i+s));try{sessionStorage.setItem("stock",JSON.stringify(stock))}catch(e){}}
+const out=(i,s)=>stock.includes(i+s);
+const STATUS=["Received","Packed","Shipped","Delivered"];
+const SAMPLE=[{no:"MP-104233",total:"$74",status:1,name:"Sato Ren",email:"ren@manpuku.example",address:"2-4 Sample Street",items:["2× Shuden Tee, M"]},{no:"MP-104198",total:"$124",status:2,name:"Mori Aya",email:"aya@manpuku.example",address:"18 Example Road",items:["1× Yofukashi Hoodie, L","1× Sanpo Pants, M"]}];
+const read=()=>{try{return JSON.parse(localStorage.getItem("orders"))||SAMPLE}catch(e){return SAMPLE}};
+const write=o=>{try{localStorage.setItem("orders",JSON.stringify(o))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const alertLine=m=>{$(".ship").textContent=m};
 let cart=[];try{cart=JSON.parse(localStorage.getItem("manpuku2"))||[]}catch(e){}
-function save(){try{localStorage.setItem("manpuku2",JSON.stringify(cart))}catch(e){}$("#count").textContent=cart.length}
+function add(i,color,size){if(out(i,size))return;const x=cart.find(x=>x.i==i&&x.color==color&&x.size==size);x?x.qty=(x.qty||1)+1:cart.push({i,color,size,qty:1});save()}
+function save(){try{localStorage.setItem("manpuku2",JSON.stringify(cart))}catch(e){}$("#count").textContent=cart.reduce((s,x)=>s+(x.qty||1),0)}
 save();
 if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="product.html?id=${i}">${art(p)}</a>`).join("");
 if($("#grid"))$("#grid").innerHTML=P.map((p,i)=>`<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`).join("");
@@ -62,20 +72,22 @@ if($("#product")){
  $("#product").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.id=="flip"){back=!back;b.textContent=back?"See the front":"See the back";const s=$(".pic svg");if(s){s.outerHTML=art(p,color,back);$(".pic svg").classList.add("turned")}return}
   if(b.id=="play")return play(b,p.cd);
-  if(b.id){cart.push({i:P.indexOf(p),color,size});save();b.textContent="Added";$("#view").hidden=false;return}
+  if(b.id){add(P.indexOf(p),color,size);b.textContent="Added ✓";setTimeout(()=>b.textContent="Add to cart",900);$("#view").hidden=false;return}
   b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));
   if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.outerHTML=art(p,color,back)}
   $("#add").textContent="Add to cart"};
 }
 function draw(){
- $("#items").innerHTML=cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${["S","M","L","XL"].map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span>$${p.p}</span><button data-n="${n}">Remove</button></div>`}).join("")||'<p>Your cart is empty. <a href="shop.html"><u>Browse the shirts</u></a></p>';
- $("#total").textContent="$"+cart.reduce((s,x)=>s+P[x.i].p,0);$("form").hidden=!cart.length;
+ $("#items").innerHTML=cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${["S","M","L","XL"].map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span class="qty"><button data-step="-1" data-at="${n}" aria-label="One less">−</button>${x.qty||1}<button data-step="1" data-at="${n}" aria-label="One more">+</button></span><span>$${p.p*(x.qty||1)}</span><button data-n="${n}">Remove</button></div>`}).join("")||'<p>Your cart is empty. <a href="shop.html"><u>Browse the shirts</u></a></p>';
+ const sum=cart.reduce((s,x)=>s+P[x.i].p*(x.qty||1),0),ship=!sum||sum>=107?0:7;$("#total").textContent="$"+(sum+ship);
+ if(sum)$("#items").insertAdjacentHTML("beforeend",`<p class="ship">${ship?`Shipping $7. Add $${107-sum} more for free shipping.`:"Shipping is free."}</p>`);$("form").hidden=!cart.length;
 }
 document.addEventListener("click",e=>{const d=e.target.dataset;if(d.l){cart[d.l].color=d.c;save();draw()}});
 document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size){cart[d.size].size=e.target.value;save()}});
 if($("#items")){draw();
  $("#items").onclick=e=>{const n=e.target.dataset.n;if(n){cart.splice(n,1);save();draw()}};
- $("form").onsubmit=e=>{e.preventDefault();cart=[];save();draw();$("#items").innerHTML="<h2>Order placed. Thank you.</h2>";e.target.reset()};
+ $("form").onsubmit=e=>{e.preventDefault();if(cart.some(x=>out(x.i,x.size))){alertLine("Something in your cart just sold out. Change its size or remove it.");return}
+ const total=$("#total").textContent,no="MP-"+Date.now().toString().slice(-6);const o=read();o.unshift({no,total,status:0,name:[...e.target.querySelectorAll("input")].slice(0,2).map(x=>x.value).join(" "),email:e.target.querySelector("[type=email]").value,address:e.target.querySelectorAll("input")[3].value,items:cart.map(x=>`${x.qty||1}× ${P[x.i].n}, ${x.size}`)});write(o);cart=[];save();draw();$("#total").textContent=total;$("#items").innerHTML=`<h2>Order placed</h2><p>Order <b>${no}</b>. Thank you.</p>`;e.target.reset()};
 }
 
 let audio,timer,playing;
@@ -98,12 +110,12 @@ if($("#filters"))$("#filters").onclick=e=>{const f=e.target.dataset.f;if(!f)retu
 document.querySelectorAll("nav a:not(:first-child)").forEach(l=>{if(location.pathname.endsWith(l.getAttribute("href")))l.setAttribute("aria-current","page")});
 
 document.querySelectorAll(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
-document.addEventListener("click",e=>{const b=e.target.closest(".quick");if(!b)return;const i=+b.dataset.q;cart.push({i,color:P[i].c[0],size:"M"});save();b.textContent="✓";setTimeout(()=>b.textContent="+",1000)});
+document.addEventListener("click",e=>{const b=e.target.closest(".quick");if(!b)return;const i=+b.dataset.q;add(i,P[i].c[0],"M");b.textContent="✓";setTimeout(()=>b.textContent="+",1000)});
 const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");see.unobserve(e.target)}}));
 document.querySelectorAll(".grid>*,main h2,.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
 
 // Record transition: the disc rolls in, covers the screen, then rolls off on the next page
-const PAGES=[["index","Home"],["shop","Shirts"],["cart","Cart"],["contact","Contact"],["privacy","Privacy"]];
+const PAGES=[["index","Home"],["shop","Shirts"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"],["staff","Staff"]];
 const at=u=>{const f=(u.split("/").pop().split(/[?#]/)[0]||"index.html").replace(".html","");return Math.max(0,PAGES.findIndex(p=>p[0]==(f=="product"?"shop":f)))};
 const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
 deck.innerHTML='<div class="lp"><i></i><div class="wheel">'+PAGES.map((p,i)=>`<b style="--a:${225+i*36}deg">${p[1]}</b>`).join("")+'</div></div>';document.body.append(deck);
@@ -120,7 +132,7 @@ document.addEventListener("click",e=>{
 });
 addEventListener("pageshow",e=>{if(e.persisted)deck.className="deck"});
 // cart count bumps when something lands in it
-const count=$("#count");new MutationObserver(()=>{count.classList.remove("bump");void count.offsetWidth;count.classList.add("bump")}).observe(count,{childList:true});
+const count=$("#count");let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump")}last=n}).observe(count,{childList:true});
 if($("#product")){const id=+new URLSearchParams(location.search).get("id")||0;
  $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(n=>{const i=(id+n)%P.length,p=P[i];return `<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`}).join("")+'</div>')}
 
@@ -136,7 +148,7 @@ if($("#product")){
  set("M");$("#product").addEventListener("click",e=>{if(e.target.dataset.s)set(e.target.dataset.s)});
 }
 if($("#items")){const f=$("form"),send=f.onsubmit;f.noValidate=true;
- const check=i=>{const v=i.value.trim(),m=!v?`Add your ${i.placeholder.toLowerCase()} so we can send this.`:i.type=="email"&&!/^\S+@\S+\.\S+$/.test(v)?"That email looks incomplete.":"";
+ const check=i=>{const v=i.value.trim(),m=!v?`Add your ${i.placeholder.toLowerCase()} so we can send this.`:i.type=="email"&&!/^\S+@\S+\.\S+$/.test(v)?"Check that email address.":"";
   i.nextElementSibling.textContent=m;i.classList.toggle("bad",!!m);return !m};
  f.querySelectorAll("input").forEach(i=>{i.insertAdjacentHTML("afterend",'<small class="err" aria-live="polite"></small>');i.oninput=()=>i.classList.contains("bad")&&check(i)});
  f.onsubmit=e=>{e.preventDefault();const bad=[...f.querySelectorAll("input")].filter(i=>!check(i));bad.length?bad[0].focus():send(e)};
@@ -145,3 +157,38 @@ if($("#items")){const f=$("form"),send=f.onsubmit;f.noValidate=true;
 if($("#filters")){const s=document.createElement("select");s.id="drop";s.setAttribute("aria-label","Filter");
  s.innerHTML=[...$("#filters").children].map(b=>`<option value="${b.dataset.f}">${b.textContent}</option>`).join("");
  s.value=$("#filters [aria-pressed=true]").dataset.f;s.onchange=()=>$(`[data-f="${s.value}"]`).click();$("#filters").before(s)}
+
+document.addEventListener("click",e=>{const d=e.target.dataset;if(!d.step)return;const x=cart[d.at];x.qty=Math.max(1,(x.qty||1)+ +d.step);save();draw()});
+if($("#filters")){
+ $("#drop").remove();
+ const box=document.createElement("div");box.className="dd";
+ const opts=[...$("#filters").children];
+ box.innerHTML=`<button class="dd-top" aria-expanded="false"></button><div class="dd-list">${opts.map(b=>`<button data-go="${b.dataset.f}">${b.textContent}</button>`).join("")}</div>`;
+ $("#filters").before(box);
+ const top=box.firstChild,open=v=>{box.classList.toggle("open",v);top.setAttribute("aria-expanded",v)};
+ const label=()=>top.textContent=$("#filters [aria-pressed=true]").textContent;label();
+ top.onclick=()=>open(!box.classList.contains("open"));
+ document.addEventListener("click",e=>{if(e.target.dataset.go){$(`[data-f="${e.target.dataset.go}"]`).click();open(false)}else if(!box.contains(e.target))open(false)});
+ document.addEventListener("keydown",e=>{if(e.key=="Escape")open(false)});
+ const q=document.createElement("input");q.type="search";q.placeholder="Search shirts, pants, hoodies";q.setAttribute("aria-label","Search");$("#grid").before(q);
+ const apply=()=>{const f=$("#filters [aria-pressed=true]").dataset.f,s=q.value.trim().toLowerCase();
+  [...$("#grid").children].forEach((el,i)=>el.hidden=!((f=="all"||(f=="cd"?P[i].cd:P[i].t==f))&&P[i].n.toLowerCase().includes(s)));label()};
+ q.oninput=apply;$("#filters").addEventListener("click",apply);
+}
+if($("#fit"))$("#fit").insertAdjacentHTML("afterend",'<details><summary>Size guide</summary><p>S: chest 104, length 68, waist 68<br>M: chest 112, length 71, waist 76<br>L: chest 120, length 74, waist 84<br>XL: chest 128, length 77, waist 92<br>All in cm.</p></details>');
+
+const SIZES=["S","M","L","XL"];
+document.querySelectorAll(".card").forEach(c=>{const b=c.querySelector(".quick"),i=+b.dataset.q,free=SIZES.filter(s=>!out(i,s));
+ if(!free.length){b.remove();c.insertAdjacentHTML("beforeend",'<span class="sold">Sold out</span>')}
+ else if(out(i,"M"))b.onclick=()=>add(i,P[i].c[0],free[0])});
+if($("#add")){const i=+new URLSearchParams(location.search).get("id")||0,btns=[...document.querySelectorAll("#product [data-s]")];
+ btns.forEach(b=>{if(out(i,b.dataset.s)){b.disabled=true;b.title="Sold out"}});
+ const free=btns.filter(b=>!b.disabled);
+ if(!free.length){$("#add").disabled=true;$("#add").textContent="Sold out"}else if(out(i,"M"))free[0].click()}
+if($("#track"))$("#track").onsubmit=e=>{e.preventDefault();const o=read().find(o=>o.no==$("#no").value.trim().toUpperCase());
+ $("#result").innerHTML=o?`<h2>${esc(o.no)}</h2><ol class="steps">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}">${s}</li>`).join("")}</ol>`:"<p>No order with that number. Check it and try again.</p>"};
+function staff(){const o=read(),money=o.reduce((s,x)=>s+ +x.total.slice(1),0);
+ $("#staff").innerHTML=`<div class="stats"><b>${o.length}<small>Orders</small></b><b>$${money}<small>Sales</small></b><b>${o.filter(x=>x.status<2).length}<small>To ship</small></b><b>${stock.length}<small>Sizes sold out</small></b></div>`+o.map((x,n)=>`<article class="order"><div class="row"><span>${esc(x.no)} · ${esc(x.name)}</span><span>${esc(x.total)}</span></div><p>${x.items.map(esc).join("<br>")}</p><p>${esc(x.address)} · ${esc(x.email)}</p><select data-o="${n}" aria-label="Status">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select></article>`).join("")}
+if($("#staff")){staff();$("#staff").onchange=e=>{const o=read();o[e.target.dataset.o].status=+e.target.value;write(o);staff()}}
+// keep the two product buttons together, above size details
+if($("#flip"))$("#flip").before($("#add"));
