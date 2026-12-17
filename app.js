@@ -24,8 +24,8 @@ const BACK={
 "Loud Lunch Tee + CD":X=>ring(36,9).replace("fill",`stroke="${X}" fill`)+T("LOUD",102,19)+T("LUNCH",122,19),
 "Shuden Tee":X=>T("終",100,40)+T("電",142,40)+`<path d="M66 70v80M134 70v80" stroke="${X}" stroke-width="5"/>`,
 "Static Tee":X=>Array.from({length:11},(_,i)=>`<path d="M${70+i*7%13} ${74+i*7}h${56-i*5%23}" stroke-width="4" ${i%4?"":`stroke="${X}"`}/>`).join(""),
-"Yakin Tee":X=>`<circle cx="100" cy="100" r="28" fill="${X}" stroke="none"/>`+T("夜勤",110,26)+T("10PM TO 6AM",146,10),
-"Side B Tee":X=>ring(34)+ring(27,1)+ring(20,1)+`<circle cx="100" cy="105" r="12" fill="${X}" stroke="none"/>`+T("SIDE B",157,13,100,3),
+"Yakin Tee":X=>`<path d="M72 76h56v42H72z" fill="none" stroke="${X}" stroke-width="3"/><path d="M100 76v42M72 97h56" stroke="${X}"/>`+T("夜勤",136,18)+T("10PM TO 6AM",146,10),
+"Side B Tee":X=>ring(34)+ring(27,1)+ring(20,1)+`<circle cx="100" cy="105" r="6" fill="none"/>`+T("SIDE B",157,13,100,3),
 "Signal Tee":X=>[76,105,134].map((y,i)=>`<circle cx="100" cy="${y}" r="12" fill="${i==1?X:"none"}"/>`).join(""),
 "Yofukashi Hoodie":X=>`<path d="M108 80a28 28 0 1 0 22 44a32 32 0 0 1-22-44z" fill="${X}" stroke="none"/>`+T("よふかし",156,13),
 "Okujo Hoodie":X=>`<path d="M66 140v-30h14V90h16v24h10V76h18v38h10v-14h10v40z" fill="${X}" stroke="none"/>`+T("OKUJO",156,15,100,3),
@@ -34,6 +34,7 @@ const BODY={
 tee:'M72 34L34 52 18 92l26 10 12-22-2 92q46 8 92 0l-2-92 12 22 26-10-16-40-38-18q-28 14-56 0z',
 hoodie:'M74 42L44 56 26 100 16 164l24 6 18-62-2 66q44 7 88 0l-2-66 18 62 24-6-10-64-18-44-30-14q-26 10-52 0z',
 pants:'M62 24h76l6 30 14 122-40 4-18-100-18 100-40-4 14-122z'};
+const MARK=(n,y,X)=>({"Okawari Tee":`<path d="M115 ${70+y}h18q-1 9-9 9t-9-9z" fill="${X}"/>`,"Night Bus Tee + CD":`<rect x="115" y="${66+y}" width="18" height="11" rx="3" fill="none"/>`,"Loud Lunch Tee + CD":`<path d="M115 ${76+y}l5-10 4 7 4-9 5 12" fill="none" stroke="${X}" stroke-width="2"/>`,"Shuden Tee":`<path d="M114 ${74+y}h20" stroke="${X}" stroke-width="3"/>`,"Side B Tee":T("B",78+y,13,124)}[n]||"");
 const art=(p,c=p.c[0],back=false)=>{
  const n=parseInt(c.slice(1),16),light=(n>>16)*.3+(n>>8&255)*.6+(n&255)*.1>140,ink=light?"#14241b":"#f4f1e8",X=c=="#d8432f"?"#f0c94a":"#e4572e",t=p.t;
  let d=`<path d="${BODY[t]}" fill="${c}" stroke="#0e2015" stroke-width="2"/>`;
@@ -42,9 +43,9 @@ const art=(p,c=p.c[0],back=false)=>{
  if(t=="pants")d+=sh("M62 54l-8 110 16 2 14-110zM138 54l8 110-16 2-14-110z")+ln("M60 36h80M100 36v44M66 36q0 24-20 28M134 36q0 24 20 28M45 166l39 4M155 166l-39 4")+(p.n=="Platform Cargo"?`<path d="M50 96h26l-4 34H46zM150 96h-26l4 34h26z" fill="${c}" stroke="#0e2015"/>`+ln("M49 105h26M151 105h-26"):p.n=="Crosswalk Pants"?[96,110,124,138].map(y=>`<path d="M${62-(y-96)/9} ${y}h18" stroke="${ink}" stroke-width="6"/>`).join(""):"");
  if(t!="pants"){const y=t=="hoodie"?12:0;
   if(back){const f=BACK[p.n];if(f)d+=`<g fill="${ink}" stroke="${ink}" transform="translate(${t=="hoodie"?"15 30) scale(.85":"0 0"})">${f(X)}</g>`}
-  else d+=`<g fill="${ink}">${p.n=="Static Tee"||p.n=="Signal Tee"?"":`<circle cx="124" cy="${72+y}" r="7" fill="${X}"/>`+T(p.n.split(" ")[0].toUpperCase(),86+y,7,124)}</g>`}
+  else d+=`<g fill="${ink}">${p.n=="Static Tee"||p.n=="Signal Tee"?"":MARK(p.n,y,X)+T(p.n.split(" ")[0].toUpperCase(),86+y,7,124)}</g>`}
  return `<svg viewBox="0 0 200 200" role="img" aria-label="${p.n}, ${back?"back":"front"}" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`};
-const disc=p=>`<span class="disc" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}"><i>${p.cd.title}</i></span>`;
+const disc=p=>`<span class="disc" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}"></span>`;
 // Photo in images/ (tee.jpg, hoodie.jpg, pants.jpg) replaces the drawing
 const pic=p=>`<div class="pic">${art(p)}<img src="images/${p.n.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc(p):""}</div>`;
 const $=s=>document.querySelector(s);
@@ -90,27 +91,45 @@ if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?`<a href="product.html?id
 
 if($("#filters"))$("#filters").onclick=e=>{const f=e.target.dataset.f;if(!f)return;
  $("#filters").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b==e.target));
- $("#grid").querySelectorAll("a").forEach((el,i)=>el.hidden=!(f=="all"||(f=="cd"?P[i].cd:P[i].t==f)))};
+ $("#grid").querySelectorAll(":scope>*").forEach((el,i)=>el.hidden=!(f=="all"||(f=="cd"?P[i].cd:P[i].t==f)))};
 
 document.querySelectorAll("nav a:not(:first-child)").forEach(l=>{if(location.pathname.endsWith(l.getAttribute("href")))l.setAttribute("aria-current","page")});
 
+document.querySelectorAll(".grid>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" data-q="${i}">Add · size M</button>`;d.prepend(l)});
+document.addEventListener("click",e=>{const b=e.target.closest(".quick");if(!b)return;const i=+b.dataset.q;cart.push({i,color:P[i].c[0],size:"M"});save();b.textContent="Added ✓";setTimeout(()=>b.textContent="Add · size M",1000)});
 const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");see.unobserve(e.target)}}));
-document.querySelectorAll(".grid>a,main h2,.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
+document.querySelectorAll(".grid>*,main h2,.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
 
 // Record transition: the disc rolls in, covers the screen, then rolls off on the next page
 const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
-deck.innerHTML='<div class="lp"><span lang="ja">満腹</span></div>';document.body.append(deck);
-try{if(sessionStorage.getItem("spin")){sessionStorage.removeItem("spin");deck.classList.add("out")}}catch(e){}
+deck.innerHTML='<div class="lp"></div>';document.body.append(deck);
+try{if(sessionStorage.getItem("spin")){sessionStorage.removeItem("spin");{deck.classList.add("out");document.body.classList.add("arriving")}}}catch(e){}
 document.addEventListener("click",e=>{
  const l=e.target.closest("a[href]");
  if(!l||e.ctrlKey||e.metaKey||e.shiftKey||!/\.html/.test(l.getAttribute("href"))||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
  e.preventDefault();try{sessionStorage.setItem("spin",1)}catch(x){}
- deck.className="deck in";setTimeout(()=>location.href=l.href,600);
+ deck.className="deck in";document.body.classList.add("leaving");setTimeout(()=>location.href=l.href,650);
 });
-addEventListener("pageshow",e=>{if(e.persisted)deck.className="deck"});
+addEventListener("pageshow",e=>{if(e.persisted){deck.className="deck";document.body.classList.remove("leaving")}});
 // cart count bumps when something lands in it
 const count=$("#count");new MutationObserver(()=>{count.classList.remove("bump");void count.offsetWidth;count.classList.add("bump")}).observe(count,{childList:true});
 if($("#product")){const id=+new URLSearchParams(location.search).get("id")||0;
  $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(n=>{const i=(id+n)%P.length,p=P[i];return `<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`}).join("")+'</div>')}
 
 if($("#filters")&&location.hash){const b=$(`[data-f="${location.hash.slice(1)}"]`);if(b)b.click()}
+
+if($("#filters")&&location.hash){const b=$(`[data-f="${location.hash.slice(1)}"]`);if(b)b.click()}
+if($(".eq"))$(".eq").innerHTML=Array.from({length:64},()=>`<i style="height:${15+Math.random()*85|0}%;animation-duration:${(.35+Math.random()*.8).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"></i>`).join("");
+if($("#product")){
+ const pants=$("#add")&&P[+new URLSearchParams(location.search).get("id")||0].t=="pants";
+ const fit={S:[.84,104,68],M:[.92,112,71],L:[1,120,74],XL:[1.08,128,77]};
+ $("#add").insertAdjacentHTML("beforebegin",'<p id="fit"></p>');
+ const set=s=>{const[k,w,l]=fit[s];$("#product .pic").style.setProperty("--s",k);$("#fit").textContent=pants?`Waist ${w-36} cm · Length ${l+30} cm`:`Chest ${w} cm · Length ${l} cm`};
+ set("M");$("#product").addEventListener("click",e=>{if(e.target.dataset.s)set(e.target.dataset.s)});
+}
+if($("#items")){const f=$("form"),send=f.onsubmit;f.noValidate=true;
+ const check=i=>{const v=i.value.trim(),m=!v?`Add your ${i.placeholder.toLowerCase()} so we can send this.`:i.type=="email"&&!/^\S+@\S+\.\S+$/.test(v)?"That email looks incomplete.":"";
+  i.nextElementSibling.textContent=m;i.classList.toggle("bad",!!m);return !m};
+ f.querySelectorAll("input").forEach(i=>{i.insertAdjacentHTML("afterend",'<small class="err" aria-live="polite"></small>');i.oninput=()=>i.classList.contains("bad")&&check(i)});
+ f.onsubmit=e=>{e.preventDefault();const bad=[...f.querySelectorAll("input")].filter(i=>!check(i));bad.length?bad[0].focus():send(e)};
+}
