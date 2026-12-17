@@ -1,27 +1,52 @@
 const P=[
-{n:"Everyday Tee",t:"tee",p:28,c:["#ffffff","#1f4d36","#d9b44a"]},
-{n:"Slow Hoodie",t:"hoodie",p:64,c:["#8fa68b","#ece6d8","#2b2b2b"]},
-{n:"Wide Pants",t:"pants",p:52,c:["#4d5b3c","#c8b594","#2b2b2b"]},
-{n:"Night Bus Tee + CD",t:"tee",f:"nightbus",p:42,c:["#2b2b2b","#ffffff"],cd:{title:"Night Bus",bpm:92,notes:[220,262,330,262,196,247,294,247]}},
-{n:"Loud Lunch Tee + CD",t:"tee",f:"overdrive",p:42,c:["#c6f432","#ffffff"],cd:{title:"Loud Lunch",bpm:140,notes:[330,330,392,440,330,494,440,392]}}];
+{n:"Okawari Tee",t:"tee",p:27,c:["#ffffff","#1f4d36","#d9b44a"]},
+{n:"Yofukashi Hoodie",t:"hoodie",p:67,c:["#8fa68b","#ece6d8","#2b2b2b"]},
+{n:"Sanpo Pants",t:"pants",p:57,c:["#4d5b3c","#c8b594","#2b2b2b"]},
+{n:"Night Bus Tee + CD",t:"tee",f:"nightbus",p:47,c:["#2b2b2b","#ffffff"],cd:{title:"Night Bus",bpm:92,notes:[220,262,330,262,196,247,294,247]}},
+{n:"Loud Lunch Tee + CD",t:"tee",f:"overdrive",p:47,c:["#c6f432","#ffffff"],cd:{title:"Loud Lunch",bpm:140,notes:[330,330,392,440,330,494,440,392]}}];
 P.push(
-{n:"Shuden Tee",t:"tee",p:32,c:["#111111","#ffffff"],k:"終電"},
-{n:"Static Tee",t:"tee",p:32,c:["#ffffff","#1f4d36"],k:"雑音"},
-{n:"Yakin Tee",t:"tee",p:34,c:["#1f4d36","#111111"],k:"夜勤"},
-{n:"Side B Tee",t:"tee",p:32,c:["#c6f432","#ffffff"],k:"裏面"},
-{n:"Signal Tee",t:"tee",p:34,c:["#d8432f","#111111"],k:"信号"},
-{n:"Okujo Hoodie",t:"hoodie",p:68,c:["#111111","#1f4d36"],k:"屋上"},
-{n:"Feedback Hoodie",t:"hoodie",p:72,c:["#c6f432","#8a8f8a"],k:"残響"},
-{n:"Crosswalk Pants",t:"pants",p:56,c:["#111111","#8a8f8a"],k:""},
-{n:"Platform Cargo",t:"pants",p:62,c:["#4d5b3c","#c8b594"],k:""});
-const S={
-tee:'<path d="M70 35L30 55l15 40 22-8v78h66V87l22 8 15-40-40-20q-30 25-60 0z"/><path fill="none" d="M70 35q30 40 60 0M67 156h66"/>',
-hoodie:'<path d="M72 45q28-45 56 0l32 18 18 108-24 4-16-80v77H62V95l-16 80-24-4L40 63z"/><path fill="none" d="M72 45q28 55 56 0M80 135h40l12 30H68zM92 70v28M108 70v28"/>',
-pants:'<path d="M58 25h84l20 155h-48l-14-95-14 95H38z"/><path fill="none" d="M57 40h86M100 40v45M65 40q0 25-18 30M135 40q0 25 18 30"/>'};
-const art=(p,c=p.c[0])=>`<svg viewBox="0 0 200 200" role="img" aria-label="${p.n}" fill="${c}" stroke="#12301f" stroke-width="2" stroke-linejoin="round">${S[p.t]}${p.k?`<text x="100" y="112" text-anchor="middle" font-family="Dela Gothic One,sans-serif" font-size="26" fill="#c6f432" stroke="#12301f" stroke-width="4" paint-order="stroke">${p.k}</text>`:""}</svg>`;
-const disc='<span class="disc"></span>';
+{n:"Shuden Tee",t:"tee",p:37,c:["#111111","#ffffff"],k:"終電"},
+{n:"Static Tee",t:"tee",p:37,c:["#ffffff","#1f4d36"],k:"雑音"},
+{n:"Yakin Tee",t:"tee",p:37,c:["#1f4d36","#111111"],k:"夜勤"},
+{n:"Side B Tee",t:"tee",p:37,c:["#c6f432","#ffffff"],k:"裏面"},
+{n:"Signal Tee",t:"tee",p:37,c:["#d8432f","#111111"],k:"信号"},
+{n:"Okujo Hoodie",t:"hoodie",p:67,c:["#111111","#1f4d36"],k:"屋上"},
+{n:"Feedback Hoodie",t:"hoodie",p:77,c:["#c6f432","#8a8f8a"],k:"残響"},
+{n:"Crosswalk Pants",t:"pants",p:57,c:["#111111","#8a8f8a"],k:""},
+{n:"Platform Cargo",t:"pants",p:67,c:["#4d5b3c","#c8b594"],k:""});
+const T=(s,y,z=22,x=100,sp=0)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Dela Gothic One,sans-serif" font-size="${z}" letter-spacing="${sp}" stroke="none">${s}</text>`;
+const ring=(r,w=2,y=105)=>`<circle cx="100" cy="${y}" r="${r}" fill="none" stroke-width="${w}"/>`;
+const sh=d=>`<path d="${d}" fill="#000" opacity=".16" stroke="none"/>`, ln=d=>`<path d="${d}" fill="none" opacity=".55" stroke-width="1.2"/>`;
+// back prints: X is the accent colour
+const BACK={
+"Okawari Tee":X=>`<path d="M68 100h64q-4 34-32 34t-32-34z" fill="${X}" stroke="none"/>`+ln("M82 92q-8-10 0-18M100 92q-8-10 0-18M118 92q-8-10 0-18")+T("おかわり",152,13),
+"Night Bus Tee + CD":X=>`<rect x="72" y="72" width="56" height="62" rx="12" fill="${X}" stroke="none"/><path d="M80 82h40v22H80z"/><circle cx="84" cy="120" r="4"/><circle cx="116" cy="120" r="4"/>`+T("NIGHT BUS",150,12),
+"Loud Lunch Tee + CD":X=>ring(36,9).replace("fill",`stroke="${X}" fill`)+T("LOUD",102,19)+T("LUNCH",122,19),
+"Shuden Tee":X=>T("終",100,40)+T("電",142,40)+`<path d="M66 70v80M134 70v80" stroke="${X}" stroke-width="5"/>`,
+"Static Tee":X=>Array.from({length:11},(_,i)=>`<path d="M${70+i*7%13} ${74+i*7}h${56-i*5%23}" stroke-width="4" ${i%4?"":`stroke="${X}"`}/>`).join(""),
+"Yakin Tee":X=>`<circle cx="100" cy="100" r="28" fill="${X}" stroke="none"/>`+T("夜勤",110,26)+T("10PM TO 6AM",146,10),
+"Side B Tee":X=>ring(34)+ring(27,1)+ring(20,1)+`<circle cx="100" cy="105" r="12" fill="${X}" stroke="none"/>`+T("SIDE B",157,13,100,3),
+"Signal Tee":X=>[76,105,134].map((y,i)=>`<circle cx="100" cy="${y}" r="12" fill="${i==1?X:"none"}"/>`).join(""),
+"Yofukashi Hoodie":X=>`<path d="M108 80a28 28 0 1 0 22 44a32 32 0 0 1-22-44z" fill="${X}" stroke="none"/>`+T("よふかし",156,13),
+"Okujo Hoodie":X=>`<path d="M66 140v-30h14V90h16v24h10V76h18v38h10v-14h10v40z" fill="${X}" stroke="none"/>`+T("OKUJO",156,15,100,3),
+"Feedback Hoodie":X=>[8,18,34,52,24,44,14,30,10].map((h,i)=>`<path d="M${68+i*8} ${112-h/2}v${h}" stroke-width="4" ${i%3?"":`stroke="${X}"`}/>`).join("")+T("残響",160,14)};
+const BODY={
+tee:'M72 34L34 52 18 92l26 10 12-22-2 92q46 8 92 0l-2-92 12 22 26-10-16-40-38-18q-28 14-56 0z',
+hoodie:'M74 42L44 56 26 100 16 164l24 6 18-62-2 66q44 7 88 0l-2-66 18 62 24-6-10-64-18-44-30-14q-26 10-52 0z',
+pants:'M62 24h76l6 30 14 122-40 4-18-100-18 100-40-4 14-122z'};
+const art=(p,c=p.c[0],back=false)=>{
+ const n=parseInt(c.slice(1),16),light=(n>>16)*.3+(n>>8&255)*.6+(n&255)*.1>140,ink=light?"#14241b":"#f4f1e8",X=c=="#d8432f"?"#f0c94a":"#e4572e",t=p.t;
+ let d=`<path d="${BODY[t]}" fill="${c}" stroke="#0e2015" stroke-width="2"/>`;
+ if(t=="tee")d+=sh("M54 80q12 40 0 92l14 3q8-50-14-95zM146 80q-10 30 4 92l-16 3q-12-55 12-95z")+ln("M56 80L60 52M144 80l-4-28M23 87l25 10M177 87l-25 10M55 166q45 8 90 0")+`<path d="M72 34q28 ${back?14:34} 56 0" fill="none" stroke="#000" opacity=".3" stroke-width="6"/>`;
+ if(t=="hoodie")d+=sh("M58 108l4 66 14 2q-6-40-18-68zM142 108l-4 66-18 2q6-45 22-68z")+ln("M58 108l4-44M142 108l-4-44M17 155l25 7M183 155l-25 7M56 163q44 7 88 0")+(back?`<path d="M74 42q-4 46 26 52q30-6 26-52q-26 10-52 0z" fill="${c}" stroke="#0e2015" stroke-width="2"/>`+sh("M100 52v42q-30-6-26-52z"):`<path d="M74 42q2-30 26-30t26 30q-10 30-26 34q-16-4-26-34z" fill="${c}" stroke="#0e2015" stroke-width="2"/>`+sh("M82 40q4-18 18-18t18 18q-8 20-18 24q-10-4-18-24z")+`<path d="M70 130h60l12 32H58z" fill="#000" fill-opacity=".08" stroke="#0e2015"/><path d="M90 72v34M110 72v34" stroke="${ink}" stroke-width="2.5"/>`);
+ if(t=="pants")d+=sh("M62 54l-8 110 16 2 14-110zM138 54l8 110-16 2-14-110z")+ln("M60 36h80M100 36v44M66 36q0 24-20 28M134 36q0 24 20 28M45 166l39 4M155 166l-39 4")+(p.n=="Platform Cargo"?`<path d="M50 96h26l-4 34H46zM150 96h-26l4 34h26z" fill="${c}" stroke="#0e2015"/>`+ln("M49 105h26M151 105h-26"):p.n=="Crosswalk Pants"?[96,110,124,138].map(y=>`<path d="M${62-(y-96)/9} ${y}h18" stroke="${ink}" stroke-width="6"/>`).join(""):"");
+ if(t!="pants"){const y=t=="hoodie"?12:0;
+  if(back){const f=BACK[p.n];if(f)d+=`<g fill="${ink}" stroke="${ink}" transform="translate(${t=="hoodie"?"15 30) scale(.85":"0 0"})">${f(X)}</g>`}
+  else d+=`<g fill="${ink}">${p.n=="Static Tee"||p.n=="Signal Tee"?"":`<circle cx="124" cy="${72+y}" r="7" fill="${X}"/>`+T(p.n.split(" ")[0].toUpperCase(),86+y,7,124)}</g>`}
+ return `<svg viewBox="0 0 200 200" role="img" aria-label="${p.n}, ${back?"back":"front"}" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`};
+const disc=p=>`<span class="disc" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}"><i>${p.cd.title}</i></span>`;
 // Photo in images/ (tee.jpg, hoodie.jpg, pants.jpg) replaces the drawing
-const pic=p=>`<div class="pic">${art(p)}<img src="images/${p.n.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc:""}</div>`;
+const pic=p=>`<div class="pic">${art(p)}<img src="images/${p.n.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc(p):""}</div>`;
 const $=s=>document.querySelector(s);
 let cart=[];try{cart=JSON.parse(localStorage.getItem("manpuku2"))||[]}catch(e){}
 function save(){try{localStorage.setItem("manpuku2",JSON.stringify(cart))}catch(e){}$("#count").textContent=cart.length}
@@ -29,15 +54,16 @@ save();
 if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="product.html?id=${i}">${art(p)}</a>`).join("");
 if($("#grid"))$("#grid").innerHTML=P.map((p,i)=>`<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`).join("");
 if($("#product")){
- const p=P[new URLSearchParams(location.search).get("id")]||P[0];let color=p.c[0],size="M";
+ const p=P[new URLSearchParams(location.search).get("id")]||P[0];let color=p.c[0],size="M",back=false;
  $("#product").innerHTML=`${pic(p)}<div><h1>${p.n}</h1><h2>$${p.p}</h2>
  <div class="pick">${p.c.map((c,i)=>`<button class="dot" style="background:${c}" data-c="${c}" aria-label="Color ${i+1}" aria-pressed="${!i}"></button>`).join("")}</div>
- <div class="pick">${["S","M","L","XL"].map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div><button id="add">Add to cart</button>${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button id="play">Play preview</button></div>`:""}</div>`;
+ <div class="pick">${["S","M","L","XL"].map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div><button id="flip">See the back</button> <button id="add">Add to cart</button>${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button id="play">Play preview</button></div>`:""}</div>`;
  $("#product").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.id=="flip"){back=!back;b.textContent=back?"See the front":"See the back";const s=$(".pic svg");if(s){s.outerHTML=art(p,color,back);$(".pic svg").classList.add("turned")}return}
   if(b.id=="play")return play(b,p.cd);
   if(b.id){cart.push({i:P.indexOf(p),color,size});save();b.textContent="Added";$("#view").hidden=false;return}
   b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));
-  if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.setAttribute("fill",color)}
+  if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.outerHTML=art(p,color,back)}
   $("#add").textContent="Add to cart"};
 }
 function draw(){
@@ -67,3 +93,24 @@ if($("#filters"))$("#filters").onclick=e=>{const f=e.target.dataset.f;if(!f)retu
  $("#grid").querySelectorAll("a").forEach((el,i)=>el.hidden=!(f=="all"||(f=="cd"?P[i].cd:P[i].t==f)))};
 
 document.querySelectorAll("nav a:not(:first-child)").forEach(l=>{if(location.pathname.endsWith(l.getAttribute("href")))l.setAttribute("aria-current","page")});
+
+const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");see.unobserve(e.target)}}));
+document.querySelectorAll(".grid>a,main h2,.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
+
+// Record transition: the disc rolls in, covers the screen, then rolls off on the next page
+const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
+deck.innerHTML='<div class="lp"><span lang="ja">満腹</span></div>';document.body.append(deck);
+try{if(sessionStorage.getItem("spin")){sessionStorage.removeItem("spin");deck.classList.add("out")}}catch(e){}
+document.addEventListener("click",e=>{
+ const l=e.target.closest("a[href]");
+ if(!l||e.ctrlKey||e.metaKey||e.shiftKey||!/\.html/.test(l.getAttribute("href"))||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+ e.preventDefault();try{sessionStorage.setItem("spin",1)}catch(x){}
+ deck.className="deck in";setTimeout(()=>location.href=l.href,600);
+});
+addEventListener("pageshow",e=>{if(e.persisted)deck.className="deck"});
+// cart count bumps when something lands in it
+const count=$("#count");new MutationObserver(()=>{count.classList.remove("bump");void count.offsetWidth;count.classList.add("bump")}).observe(count,{childList:true});
+if($("#product")){const id=+new URLSearchParams(location.search).get("id")||0;
+ $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(n=>{const i=(id+n)%P.length,p=P[i];return `<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`}).join("")+'</div>')}
+
+if($("#filters")&&location.hash){const b=$(`[data-f="${location.hash.slice(1)}"]`);if(b)b.click()}

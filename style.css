@@ -47,3 +47,45 @@ nav a[aria-current]{text-decoration:underline 4px #c6f432;text-underline-offset:
 .row span:last-child{white-space:nowrap}
 main{min-height:60vh}
 @media(max-width:560px){nav{gap:16px}nav b{width:100%}.grid{grid-template-columns:1fr 1fr;gap:20px 12px}.row{flex-direction:column;gap:0}}
+.hero{background:linear-gradient(#0f2b1ecc,#1f4d36d9),url("https://commons.wikimedia.org/wiki/Special:FilePath/Colorful_neon_street_signs_in_Kabukich%C5%8D,_Shinjuku,_Tokyo.jpg?width=1600") center/cover,var(--green)}
+.hero small{display:block;margin-top:16px;opacity:.7}
+.eq{display:flex;justify-content:center;gap:4px;height:40px;align-items:flex-end}
+.eq i{width:6px;height:100%;background:#fff;transform-origin:bottom;animation:eq .9s ease-in-out infinite alternate}
+.eq i:nth-child(3n){animation-delay:-.4s}.eq i:nth-child(4n){animation-delay:-.7s;animation-duration:.6s}
+@keyframes eq{from{transform:scaleY(.15)}}
+.head{background:var(--green);color:#fff;padding:24px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px}
+.grid .pic{transition:box-shadow .25s,transform .25s}.grid a:hover .pic{transform:translate(-4px,-4px)}
+.pic svg{transition:transform .35s cubic-bezier(.2,1.6,.4,1)}a:hover .pic svg{transform:rotate(-4deg) scale(1.07)}
+.disc{background:radial-gradient(circle,#fff 0 9%,#111 10% 13%,transparent 14%),conic-gradient(var(--a),var(--b),#fff,var(--a),var(--b),var(--a));animation:turn 8s linear infinite}
+.disc i{position:absolute;inset:auto 0 12%;text-align:center;font:700 .6rem sans-serif;color:#fff;text-shadow:0 1px 2px #000}
+.spin{animation-duration:1.2s}
+.rise{opacity:0;translate:0 30px;transition:opacity .5s,translate .5s}.rise.in{opacity:1;translate:0}
+footer{position:relative;overflow:hidden;height:180px;padding:0}
+.record{position:absolute;width:320px;height:320px;left:calc(50% - 160px);top:20px;border-radius:50%;background:repeating-radial-gradient(circle,#0d2418 0 6px,#2b6347 7px 8px);animation:turn 12s linear infinite}
+.words b{position:absolute;inset:0;display:grid;place-items:center;font-weight:400;opacity:0;animation:word 9s infinite;text-shadow:0 2px 8px #000}
+.words b:nth-child(2){animation-delay:3s}.words b:nth-child(3){animation-delay:6s}
+@keyframes word{0%{opacity:0;translate:0 30px}6%,30%{opacity:1;translate:0}36%,100%{opacity:0;translate:0 -30px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.wipe{display:none}.rise{opacity:1;translate:0}.words b:first-child{opacity:1}}
+html{scroll-behavior:smooth}
+.deck{position:fixed;inset:0;z-index:20;pointer-events:none;display:grid;place-items:center;visibility:hidden;overflow:hidden}
+.lp{flex:none;width:230vmax;height:230vmax;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle,#0c1f15 0 9px,#1d3f2d 10px 11px)}
+.lp span{width:34vmin;height:34vmin;border-radius:50%;background:#c6f432;color:#14241b;display:grid;place-items:center;font:9vmin "Dela Gothic One",sans-serif}
+.deck.in,.deck.out{visibility:visible}.deck.in{pointer-events:auto}
+.deck.in .lp{animation:spin-in .6s cubic-bezier(.6,0,.3,1) both}.deck.out .lp{animation:spin-out .7s .1s cubic-bezier(.6,0,.3,1) both}.deck.out{animation:gone 0s .8s forwards}
+@keyframes spin-in{from{transform:translateX(-110vmax) scale(.2) rotate(-540deg)}}
+@keyframes spin-out{to{transform:translateX(110vmax) scale(.2) rotate(540deg)}}
+@keyframes gone{to{visibility:hidden}}
+.cta{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;margin-top:8px}
+.cta .btn{display:flex;align-items:center;gap:10px;border-color:#fff;padding:14px 24px}
+.cta .main{background:#c6f432;border-color:#c6f432;color:#14241b}.cta .ghost{background:transparent;color:#fff}
+.mini{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle,#c6f432 0 3px,#14241b 4px);border:2px dashed #14241b;animation:turn 3s linear infinite}
+.main:hover .mini{animation-duration:.6s}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:4px solid var(--green)}
+.cats a{padding:28px 12px;text-align:center;border-right:3px solid var(--green);transition:background .2s,color .2s}.cats a:last-child{border:0}
+.cats b{display:block;font:clamp(1.1rem,4vw,2.4rem) "Dela Gothic One",sans-serif;text-transform:uppercase}
+.cats a:hover{background:var(--green);color:#fff}
+.bump{display:inline-block;animation:bump .4s}@keyframes bump{50%{transform:scale(1.8)}}
+main>h2{margin-top:40px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.deck{display:none}}
+.pic svg{width:92%;filter:drop-shadow(0 8px 6px #0003)}
+.pic svg.turned{animation:turned .45s ease-out}@keyframes turned{from{transform:scaleX(0)}}
