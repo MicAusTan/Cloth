@@ -132,7 +132,7 @@ document.addEventListener("click",e=>{
 });
 addEventListener("pageshow",e=>{if(e.persisted)deck.className="deck"});
 // cart count bumps when something lands in it
-const count=$("#count");let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump")}last=n}).observe(count,{childList:true});
+const count=$("#count");let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump");setTimeout(()=>count.classList.remove("bump"),320)}last=n}).observe(count,{childList:true});
 if($("#product")){const id=+new URLSearchParams(location.search).get("id")||0;
  $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(n=>{const i=(id+n)%P.length,p=P[i];return `<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`}).join("")+'</div>')}
 
