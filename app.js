@@ -49,8 +49,7 @@ const disc=p=>`<span class="disc" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a3
 // Photo in images/ (tee.jpg, hoodie.jpg, pants.jpg) replaces the drawing
 const pic=p=>`<div class="pic">${art(p)}<img src="images/${p.n.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc(p):""}</div>`;
 const $=s=>document.querySelector(s);
-let stock;try{stock=JSON.parse(sessionStorage.getItem("stock"))}catch(e){}
-if(!stock){const gone=Math.random()*P.length|0;stock=P.flatMap((p,i)=>["S","M","L","XL"].filter(s=>i==gone||Math.random()<.12).map(s=>i+s));try{sessionStorage.setItem("stock",JSON.stringify(stock))}catch(e){}}
+let stock=[],lowMap={};
 const out=(i,s)=>stock.includes(i+s);
 const STATUS=["Received","Packed","Shipped","Delivered"];
 const SAMPLE=[{no:"MP-104233",total:"$74",status:1,name:"Sato Ren",email:"ren@manpuku.example",address:"2-4 Sample Street",items:["2× Shuden Tee, M"]},{no:"MP-104198",total:"$124",status:2,name:"Mori Aya",email:"aya@manpuku.example",address:"18 Example Road",items:["1× Yofukashi Hoodie, L","1× Sanpo Pants, M"]}];
@@ -66,7 +65,7 @@ if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="product
 if($("#grid"))$("#grid").innerHTML=P.map((p,i)=>`<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`).join("");
 if($("#product")){
  const p=P[new URLSearchParams(location.search).get("id")]||P[0];let color=p.c[0],size="M",back=false;
- $("#product").innerHTML=`${pic(p)}<div><h1>${p.n}</h1><h2>$${p.p}</h2>
+ $("#product").innerHTML=`${pic(p)}<div><h1>${p.n}</h1><p class="price">$${p.p}</p>
  <div class="pick">${p.c.map((c,i)=>`<button class="dot" style="background:${c}" data-c="${c}" aria-label="Color ${i+1}" aria-pressed="${!i}"></button>`).join("")}</div>
  <div class="pick">${["S","M","L","XL"].map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div><button id="flip">See the back</button> <button id="add">Add to cart</button>${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button id="play">Play preview</button></div>`:""}</div>`;
  $("#product").onclick=e=>{const b=e.target.closest("button");if(!b)return;
@@ -86,8 +85,11 @@ document.addEventListener("click",e=>{const d=e.target.dataset;if(d.l){cart[d.l]
 document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size){cart[d.size].size=e.target.value;save()}});
 if($("#items")){draw();
  $("#items").onclick=e=>{const n=e.target.dataset.n;if(n){cart.splice(n,1);save();draw()}};
- $("form").onsubmit=e=>{e.preventDefault();if(cart.some(x=>out(x.i,x.size))){alertLine("Something in your cart just sold out. Change its size or remove it.");return}
- const total=$("#total").textContent,no="MP-"+Date.now().toString().slice(-6);const o=read();o.unshift({no,total,status:0,name:[...e.target.querySelectorAll("input")].slice(0,2).map(x=>x.value).join(" "),email:e.target.querySelector("[type=email]").value,address:e.target.querySelectorAll("input")[3].value,items:cart.map(x=>`${x.qty||1}× ${P[x.i].n}, ${x.size}`)});write(o);cart=[];save();draw();$("#total").textContent=total;$("#items").innerHTML=`<h2>Order placed</h2><p>Order <b>${no}</b>. Thank you.</p>`;e.target.reset()};
+ $("form").onsubmit=async e=>{e.preventDefault();const f=e.target,v=[...f.querySelectorAll("input")].map(x=>x.value.trim()),btn=f.querySelector("button");btn.disabled=true;const was=btn.textContent;btn.textContent="Placing order…";
+  try{const r=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({family:v[0],given:v[1],email:v[2],address:v[3],items:cart.map(x=>({i:x.i,size:x.size,color:x.color,qty:x.qty||1}))})}),d=await r.json();
+   if(!r.ok){alertLine(d.error||"Something went wrong.");btn.disabled=false;return}
+   const total=$("#total").textContent;cart=[];save();draw();$("#total").textContent=total;$("#items").innerHTML=`<h2>Order placed</h2><p>Order <b>${d.number}</b>. Keep it with your email to track the order.</p>`;f.reset()}catch(x){alertLine("Can't reach the store. Try again.")}
+  btn.disabled=false;btn.textContent=was};
 }
 
 let audio,timer,playing;
@@ -132,7 +134,7 @@ document.addEventListener("click",e=>{
 });
 addEventListener("pageshow",e=>{if(e.persisted)deck.className="deck"});
 // cart count bumps when something lands in it
-const count=$("#count");let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump");setTimeout(()=>count.classList.remove("bump"),320)}last=n}).observe(count,{childList:true});
+const count=$("#count");document.body.insertAdjacentHTML("beforeend",'<p class="sr" role="status" id="say"></p>');let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump");setTimeout(()=>count.classList.remove("bump"),320)}if(n>last)$("#say").textContent=`Added to cart. ${n} ${n==1?"item":"items"} in your cart.`;last=n}).observe(count,{childList:true});
 if($("#product")){const id=+new URLSearchParams(location.search).get("id")||0;
  $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(n=>{const i=(id+n)%P.length,p=P[i];return `<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`}).join("")+'</div>')}
 
@@ -178,17 +180,38 @@ if($("#filters")){
 if($("#fit"))$("#fit").insertAdjacentHTML("afterend",'<details><summary>Size guide</summary><p>S: chest 104, length 68, waist 68<br>M: chest 112, length 71, waist 76<br>L: chest 120, length 74, waist 84<br>XL: chest 128, length 77, waist 92<br>All in cm.</p></details>');
 
 const SIZES=["S","M","L","XL"];
+function applyStock(){
 document.querySelectorAll(".card").forEach(c=>{const b=c.querySelector(".quick"),i=+b.dataset.q,free=SIZES.filter(s=>!out(i,s));
  if(!free.length){b.remove();c.insertAdjacentHTML("beforeend",'<span class="sold">Sold out</span>')}
- else if(out(i,"M"))b.onclick=()=>add(i,P[i].c[0],free[0])});
+ else{if(out(i,"M"))b.onclick=()=>add(i,P[i].c[0],free[0]);if(SIZES.some(s=>lowMap[i+s]))c.insertAdjacentHTML("beforeend",'<span class="sold few">Few left</span>')}});
 if($("#add")){const i=+new URLSearchParams(location.search).get("id")||0,btns=[...document.querySelectorAll("#product [data-s]")];
  btns.forEach(b=>{if(out(i,b.dataset.s)){b.disabled=true;b.title="Sold out"}});
  const free=btns.filter(b=>!b.disabled);
- if(!free.length){$("#add").disabled=true;$("#add").textContent="Sold out"}else if(out(i,"M"))free[0].click()}
-if($("#track"))$("#track").onsubmit=e=>{e.preventDefault();const o=read().find(o=>o.no==$("#no").value.trim().toUpperCase());
- $("#result").innerHTML=o?`<h2>${esc(o.no)}</h2><ol class="steps">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}">${s}</li>`).join("")}</ol>`:"<p>No order with that number. Check it and try again.</p>"};
-function staff(){const o=read(),money=o.reduce((s,x)=>s+ +x.total.slice(1),0);
- $("#staff").innerHTML=`<div class="stats"><b>${o.length}<small>Orders</small></b><b>$${money}<small>Sales</small></b><b>${o.filter(x=>x.status<2).length}<small>To ship</small></b><b>${stock.length}<small>Sizes sold out</small></b></div>`+o.map((x,n)=>`<article class="order"><div class="row"><span>${esc(x.no)} · ${esc(x.name)}</span><span>${esc(x.total)}</span></div><p>${x.items.map(esc).join("<br>")}</p><p>${esc(x.address)} · ${esc(x.email)}</p><select data-o="${n}" aria-label="Status">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select></article>`).join("")}
-if($("#staff")){staff();$("#staff").onchange=e=>{const o=read();o[e.target.dataset.o].status=+e.target.value;write(o);staff()}}
+ if(!free.length){$("#add").disabled=true;$("#add").textContent="Sold out"}else if(out(i,"M"))free[0].click()
+ if(!$("#low")){$("#add").insertAdjacentHTML("afterend",'<p id="low" class="ship"></p>');const show=()=>{const sb=document.querySelector("#product [data-s][aria-pressed=true]"),n=sb&&lowMap[i+sb.dataset.s];$("#low").textContent=n?`Only ${n} left in this size.`:""};$("#product").addEventListener("click",()=>setTimeout(show));show()}}
+}
+fetch("/api/stock").then(r=>r.json()).then(d=>{stock=d.out;lowMap=d.low||{};applyStock()}).catch(()=>applyStock());
+if($("#track"))$("#track").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({no:$("#no").value,email:$("#em").value})}),o=r.ok&&await r.json();
+ $("#result").innerHTML=o?`<h2>${esc(o.number)}</h2><ol class="steps">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}">${s}</li>`).join("")}</ol>`:"<p>No order matches that number and email.</p>"};
+const J={"Content-Type":"application/json"},put=b=>fetch("/api/staff",{method:"PUT",headers:J,body:JSON.stringify(b)});
+async function staff(){const r=await fetch("/api/staff");
+ if(r.status==401){$("#staff").innerHTML='<form id="login"><label class="lab"><span>Staff password</span><input type="password" id="pw" aria-label="Staff password" autocomplete="current-password"></label><button>Sign in</button><small class="err" id="lerr"></small></form>';
+  $("#login").onsubmit=async e=>{e.preventDefault();const l=await fetch("/api/staff",{method:"POST",headers:J,body:JSON.stringify({password:$("#pw").value})});l.ok?staff():$("#lerr").textContent="Wrong password."};return}
+ if(!r.ok){$("#staff").innerHTML="<p>The store backend isn't reachable.</p>";return}
+ const{orders:o,stock:st}=await r.json(),money=o.reduce((s,x)=>s+x.total,0),q=new Map(st.map(x=>[x.i+x.size,x.qty]));window.__orders=o;
+ const inv=P.map((p,i)=>`<div class="line"><b style="margin-right:auto">${p.n}</b>${SIZES.map(s=>`<span class="qty"><small>${s}</small><button data-rs="-1" data-i="${i}" data-s="${s}" aria-label="One less ${s}">−</button><span class="${q.get(i+s)?"":"zero"}">${q.get(i+s)??0}</span><button data-rs="1" data-i="${i}" data-s="${s}" aria-label="One more ${s}">+</button></span>`).join("")}</div>`).join("");
+ $("#staff").innerHTML=`<div class="stats"><b>${o.length}<small>Orders</small></b><b>$${money}<small>Sales</small></b><b>${o.filter(x=>x.status<2).length}<small>To ship</small></b><b>${st.filter(x=>!x.qty).length}<small>Sizes sold out</small></b></div>`
+ +`<details><summary>Inventory</summary>${inv}</details><h2>Orders</h2><div class="pick"><input type="search" id="find" placeholder="Search orders" aria-label="Search orders"><button id="csv">Export CSV</button><button id="out">Sign out</button></div>`
+ +o.map(x=>`<article class="order" data-t="${esc((x.number+x.family_name+x.given_name+x.email).toLowerCase())}"><div class="row"><span>${esc(x.number)} · ${esc(x.family_name)} ${esc(x.given_name)}</span><span>$${x.total}</span></div><p>${x.items.map(t=>`${t.qty}× ${esc(P[t.i].n)}, ${t.size}`).join("<br>")}</p><p>${esc(x.address)} · ${esc(x.email)}</p><div class="pick"><select data-o="${esc(x.number)}" aria-label="Status">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select><button data-rm="${esc(x.number)}">Delete</button></div></article>`).join("")||"<p>No orders yet.</p>"}
+if($("#staff")){staff();
+ $("#staff").onchange=async e=>{if(e.target.dataset.o){await put({number:e.target.dataset.o,status:+e.target.value});staff()}};
+ $("#staff").oninput=e=>{if(e.target.id=="find")document.querySelectorAll(".order").forEach(x=>x.hidden=!x.dataset.t.includes(e.target.value.toLowerCase()))};
+ $("#staff").onclick=async e=>{const d=e.target.dataset;
+  if(d.rs){await put({restock:{i:+d.i,size:d.s,delta:+d.rs}});const open=document.querySelector("#staff details").open;await staff();document.querySelector("#staff details").open=open}
+  if(d.rm&&confirm("Delete order "+d.rm+"?")){await put({remove:d.rm});staff()}
+  if(e.target.id=="out"){await fetch("/api/staff",{method:"DELETE"});staff()}
+  if(e.target.id=="csv"){const rows=[["number","name","email","address","total","status","items"],...window.__orders.map(x=>[x.number,x.family_name+" "+x.given_name,x.email,x.address,x.total,STATUS[x.status],x.items.map(t=>t.qty+"x "+P[t.i].n+" "+t.size).join("; ")])];
+   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));a.download="orders.csv";a.click()}}}
 // keep the two product buttons together, above size details
 if($("#flip"))$("#flip").before($("#add"));
+if($("#add"))$("#add").insertAdjacentHTML("afterend",' <a id="view" href="cart.html" hidden><u>View cart</u></a>');

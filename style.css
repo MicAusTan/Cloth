@@ -179,3 +179,31 @@ main details{padding:12px 0;border-bottom:1px solid var(--pale)}
 .wheel b.on{background:#e2eae5;scale:1.08}
 .wheel b.on{background:#fff}
 .lp i{background:radial-gradient(circle,#d5e0d8 0 6%,#8fbf5a 6.5% 19%,transparent 19.5%),conic-gradient(#ffffff22,transparent 60deg 180deg,#ffffff22 220deg,transparent 280deg)}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;padding:8px 12px;z-index:30}.skip:focus{left:8px}
+.sold.few{background:#c6f432;color:#14241b}
+.zero{color:#a8351f;font-weight:700}
+.qty small{opacity:.6}
+.line .qty{margin-left:4px}
+/* accessibility and touch pass */
+html{scroll-padding-top:90px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+:focus-visible{outline:3px solid #14241b;outline-offset:2px;box-shadow:0 0 0 6px #c6f432}
+nav a{padding:12px 6px}
+button,select,summary,.links a{min-height:44px}
+summary{display:flex;align-items:center;padding:6px 0}
+.quick{width:44px;height:44px}
+.qty button{width:44px;height:44px}
+.swatch,.pick .dot{position:relative;width:32px;height:32px;min-width:32px;min-height:32px}
+.swatch::after,.pick .dot::after{content:"";position:absolute;inset:-6px}
+.pick{gap:8px}
+.pick .dot{margin:0 4px}
+.lab{display:grid;gap:4px;font-weight:700}.lab span{font-size:.85rem}
+input{min-height:44px}
+.price{font-size:1.4rem;font-weight:700}
+.steps li{display:flex;gap:10px;align-items:center;opacity:1;color:#4a5d51;border-left-color:#bfcdc4}
+.steps li::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid currentColor;flex:none}
+.steps li.done{color:var(--green)}.steps li.done::before{background:var(--green)}
+.qty small{opacity:1;color:#4a5d51}
+.cats a{min-height:44px}
+.hero .cta .btn{min-height:48px}
+@media(max-width:560px){.cats a{padding:20px 6px}}
