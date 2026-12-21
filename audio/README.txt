@@ -1,0 +1,1 @@
+The audio files (ukiyo_e_alley.mp3 and grape_tea_camera.mp3) already exist in the GitHub repository. Do not delete or overwrite them. The old .ogg copies are no longer used and can be deleted from the repository. This note is only here so the folder exists in the zip.

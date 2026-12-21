@@ -15,7 +15,8 @@ module.exports = async (req, res) => {
     const items = [...merged.values()];
     if (!items.length) return res.status(400).json({ error: 'Your cart is empty.' });
     const subtotal = items.reduce((s, x) => s + PRICES[x.i] * x.qty, 0), shipping = subtotal >= 107 ? 0 : 7;
-    const number = 'MP-' + crypto.randomInt(100000, 999999);
+    const ALPHA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+    const number = 'MPK-' + Array.from({ length: 7 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
     const perSize = new Map(); for (const x of items) perSize.set(x.i + x.size, [x.i, x.size, (perSize.get(x.i + x.size) || [0, 0, 0])[2] + x.qty]);
     await sql.transaction([
       ...[...perSize.values()].map(([i, s, q]) => sql`UPDATE stock SET qty = qty - ${q} WHERE product_id = ${i} AND size = ${s}`),

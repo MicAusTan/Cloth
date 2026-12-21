@@ -2,8 +2,8 @@ const P=[
 {n:"Okawari Tee",t:"tee",p:27,c:["#ffffff","#1f4d36","#d9b44a"]},
 {n:"Yofukashi Hoodie",t:"hoodie",p:67,c:["#8fa68b","#ece6d8","#2b2b2b"]},
 {n:"Sanpo Pants",t:"pants",p:57,c:["#4d5b3c","#c8b594","#2b2b2b"]},
-{n:"Night Bus Tee + CD",t:"tee",f:"nightbus",p:47,c:["#2b2b2b","#ffffff"],cd:{title:"Night Bus",bpm:92,notes:[220,262,330,262,196,247,294,247]}},
-{n:"Loud Lunch Tee + CD",t:"tee",f:"overdrive",p:47,c:["#c6f432","#ffffff"],cd:{title:"Loud Lunch",bpm:140,notes:[330,330,392,440,330,494,440,392]}}];
+{n:"Night Bus Tee + CD",t:"tee",f:"nightbus",p:47,c:["#2b2b2b","#ffffff"],cd:{title:"Night Bus",name:"Ukiyo-e Alley",track:"audio/ukiyo_e_alley"}},
+{n:"Loud Lunch Tee + CD",t:"tee",f:"overdrive",p:47,c:["#c6f432","#ffffff"],cd:{title:"Loud Lunch",name:"Grape Tea Camera",track:"audio/grape_tea_camera"}}];
 P.push(
 {n:"Shuden Tee",t:"tee",p:37,c:["#111111","#ffffff"],k:"終電"},
 {n:"Static Tee",t:"tee",p:37,c:["#ffffff","#1f4d36"],k:"雑音"},
@@ -62,24 +62,31 @@ function add(i,color,size){if(out(i,size))return;const x=cart.find(x=>x.i==i&&x.
 function save(){try{localStorage.setItem("manpuku2",JSON.stringify(cart))}catch(e){}$("#count").textContent=cart.reduce((s,x)=>s+(x.qty||1),0)}
 save();
 if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="product.html?id=${i}">${art(p)}</a>`).join("");
+if($("#stack"))$("#stack").innerHTML=[3,1,8,12].map((i,k)=>art(P[i],["#2b2b2b","#8fa68b","#ffffff","#2b2b2b"][k])).join("");
+if($("#tally"))$("#tally").textContent=`${P.length} pieces, ${P.filter(p=>p.cd).length} with a CD`;
 if($("#grid"))$("#grid").innerHTML=P.map((p,i)=>`<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`).join("");
 if($("#product")){
  const p=P[new URLSearchParams(location.search).get("id")]||P[0];let color=p.c[0],size="M",back=false;
  $("#product").innerHTML=`${pic(p)}<div><h1>${p.n}</h1><p class="price">$${p.p}</p>
  <div class="pick">${p.c.map((c,i)=>`<button class="dot" style="background:${c}" data-c="${c}" aria-label="Color ${i+1}" aria-pressed="${!i}"></button>`).join("")}</div>
- <div class="pick">${["S","M","L","XL"].map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div><button id="flip">See the back</button> <button id="add">Add to cart</button>${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button id="play">Play preview</button></div>`:""}</div>`;
+ <div class="pick">${["S","M","L","XL"].map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div><button id="flip">See the back</button> <button id="add">Add to cart</button>${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button id="play" class="pp" data-pp="${P.indexOf(p)}" data-label="Listen" aria-pressed="false">Listen</button> <small>${p.cd.name}</small></div>`:""}</div>`;
  $("#product").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   if(b.id=="flip"){back=!back;b.textContent=back?"See the front":"See the back";const s=$(".pic svg");if(s){s.outerHTML=art(p,color,back);$(".pic svg").classList.add("turned")}return}
-  if(b.id=="play")return play(b,p.cd);
+  if(b.id=="play")return;
   if(b.id){add(P.indexOf(p),color,size);b.textContent="Added ✓";setTimeout(()=>b.textContent="Add to cart",900);$("#view").hidden=false;return}
   b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));
   if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.outerHTML=art(p,color,back)}
   $("#add").textContent="Add to cart"};
 }
+const emptyHTML=()=>`<div class="empty"><h2>Nothing in your cart yet</h2><p>Start with one of these.</p><div class="grid">${[0,3,10].map(i=>`<a href="product.html?id=${i}"><div class="pic">${art(P[i])}</div><div class="row"><span>${P[i].n}</span><span>$${P[i].p}</span></div></a>`).join("")}</div><p><a class="btn" href="shop.html">Browse all shirts</a></p></div>`;
 function draw(){
- $("#items").innerHTML=cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${["S","M","L","XL"].map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span class="qty"><button data-step="-1" data-at="${n}" aria-label="One less">−</button>${x.qty||1}<button data-step="1" data-at="${n}" aria-label="One more">+</button></span><span>$${p.p*(x.qty||1)}</span><button data-n="${n}">Remove</button></div>`}).join("")||'<p>Your cart is empty. <a href="shop.html"><u>Browse the shirts</u></a></p>';
- const sum=cart.reduce((s,x)=>s+P[x.i].p*(x.qty||1),0),ship=!sum||sum>=107?0:7;$("#total").textContent="$"+(sum+ship);
- if(sum)$("#items").insertAdjacentHTML("beforeend",`<p class="ship">${ship?`Shipping $7. Add $${107-sum} more for free shipping.`:"Shipping is free."}</p>`);$("form").hidden=!cart.length;
+ const empty=!cart.length;
+ $("#items").innerHTML=empty?emptyHTML():cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${["S","M","L","XL"].map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span class="qty"><button data-step="-1" data-at="${n}" aria-label="One less">−</button>${x.qty||1}<button data-step="1" data-at="${n}" aria-label="One more">+</button></span><span>$${p.p*(x.qty||1)}</span><button data-n="${n}">Remove</button></div>`}).join("");
+ $("#summary").hidden=empty;
+ const sum=cart.reduce((s,x)=>s+P[x.i].p*(x.qty||1),0),ship=!sum||sum>=107?0:7;
+ $("#sub").textContent="$"+sum;$("#shipcost").textContent=ship?"$"+ship:"Free";$("#total").textContent="$"+(sum+ship);
+ $("#bar i").style.width=Math.min(100,sum/107*100)+"%";
+ $("#shipnote").textContent=ship?`Add $${107-sum} more for free shipping.`:"You have free shipping.";
 }
 document.addEventListener("click",e=>{const d=e.target.dataset;if(d.l){cart[d.l].color=d.c;save();draw()}});
 document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size){cart[d.size].size=e.target.value;save()}});
@@ -88,21 +95,21 @@ if($("#items")){draw();
  $("form").onsubmit=async e=>{e.preventDefault();const f=e.target,v=[...f.querySelectorAll("input")].map(x=>x.value.trim()),btn=f.querySelector("button");btn.disabled=true;const was=btn.textContent;btn.textContent="Placing order…";
   try{const r=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({family:v[0],given:v[1],email:v[2],address:v[3],items:cart.map(x=>({i:x.i,size:x.size,color:x.color,qty:x.qty||1}))})}),d=await r.json();
    if(!r.ok){alertLine(d.error||"Something went wrong.");btn.disabled=false;return}
-   const total=$("#total").textContent;cart=[];save();draw();$("#total").textContent=total;$("#items").innerHTML=`<h2>Order placed</h2><p>Order <b>${d.number}</b>. Keep it with your email to track the order.</p>`;f.reset()}catch(x){alertLine("Can't reach the store. Try again.")}
+   const total=$("#total").textContent;cart=[];save();draw();$("#items").innerHTML=`<div class="empty"><h2>Order placed</h2><p>Your order number is <b>${d.number}</b>. Keep it, with your email, to track the order.</p><p><a class="btn" href="track.html">Track this order</a></p></div>`;f.reset()}catch(x){alertLine("Can't reach the store. Try again.")}
   btn.disabled=false;btn.textContent=was};
 }
 
-let audio,timer,playing;
-function stop(){clearInterval(timer);if(playing){playing.textContent="Play preview";$(".disc").classList.remove("spin")}playing=null}
-function play(btn,cd){
- if(playing)return stop();
- audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume();
- let i=0;playing=btn;btn.textContent="Stop";$(".disc").classList.add("spin");
- timer=setInterval(()=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
-  o.type="triangle";o.frequency.value=cd.notes[i++%cd.notes.length];
-  g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);
-  o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.3)},30000/cd.bpm);
-}
+const AU=new Audio();AU.preload="none";let cur=null;
+const fmt=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
+const src=cd=>cd.track+".mp3";
+function play(btn,cd){if(cur&&cur.btn===btn){AU.paused?AU.play():AU.pause();return}cur={btn,cd};AU.src=src(cd);AU.play().catch(()=>{});}
+function sync(){document.querySelectorAll("[data-pp]").forEach(b=>{const on=cur&&cur.btn===b&&!AU.paused;b.textContent=on?"Pause":b.dataset.label;b.setAttribute("aria-pressed",on);
+ const box=b.closest(".cdcard,#product"),d=box&&box.querySelector(".disc,.cdbig");if(d)d.classList.toggle("spin",on)})}
+AU.onplay=AU.onpause=AU.onended=sync;
+AU.ontimeupdate=()=>{const box=cur&&cur.btn.closest(".cdcard");if(!box)return;box.querySelector(".seek").value=AU.currentTime/(AU.duration||1)*1000;box.querySelector(".time").textContent=fmt(AU.currentTime)+" / "+fmt(AU.duration)};
+document.addEventListener("click",e=>{const b=e.target.closest(".pp");if(b){const cd=P[+b.dataset.pp].cd;play(b,cd)}});
+document.addEventListener("input",e=>{if(e.target.classList.contains("seek")&&cur&&AU.duration)AU.currentTime=e.target.value/1000*AU.duration});
+if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd?`<article class="cdcard"><span class="cdbig" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player"><button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button><input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span></div><a class="btn" href="product.html?id=${i}">Get the shirt · $${p.p}</a></div></article>`:"").join("");
 if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?`<a href="product.html?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`:"").join("");
 
 if($("#filters"))$("#filters").onclick=e=>{const f=e.target.dataset.f;if(!f)return;
@@ -117,7 +124,7 @@ const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.tar
 document.querySelectorAll(".grid>*,main h2,.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
 
 // Record transition: the disc rolls in, covers the screen, then rolls off on the next page
-const PAGES=[["index","Home"],["shop","Shirts"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"],["staff","Staff"]];
+const PAGES=[["index","Home"],["shop","Shirts"],["listen","Listen"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"],["staff","Staff"]];
 const at=u=>{const f=(u.split("/").pop().split(/[?#]/)[0]||"index.html").replace(".html","");return Math.max(0,PAGES.findIndex(p=>p[0]==(f=="product"?"shop":f)))};
 const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
 deck.innerHTML='<div class="lp"><i></i><div class="wheel">'+PAGES.map((p,i)=>`<b style="--a:${225+i*36}deg">${p[1]}</b>`).join("")+'</div></div>';document.body.append(deck);
@@ -188,7 +195,7 @@ if($("#add")){const i=+new URLSearchParams(location.search).get("id")||0,btns=[.
  btns.forEach(b=>{if(out(i,b.dataset.s)){b.disabled=true;b.title="Sold out"}});
  const free=btns.filter(b=>!b.disabled);
  if(!free.length){$("#add").disabled=true;$("#add").textContent="Sold out"}else if(out(i,"M"))free[0].click()
- if(!$("#low")){$("#add").insertAdjacentHTML("afterend",'<p id="low" class="ship"></p>');const show=()=>{const sb=document.querySelector("#product [data-s][aria-pressed=true]"),n=sb&&lowMap[i+sb.dataset.s];$("#low").textContent=n?`Only ${n} left in this size.`:""};$("#product").addEventListener("click",()=>setTimeout(show));show()}}
+ if(!$("#low")){$(".actions").insertAdjacentHTML("afterend",'<p id="low" class="ship"></p>');const show=()=>{const sb=document.querySelector("#product [data-s][aria-pressed=true]"),n=sb&&lowMap[i+sb.dataset.s];$("#low").textContent=n?`Only ${n} left in this size.`:""};$("#product").addEventListener("click",()=>setTimeout(show));show()}}
 }
 fetch("/api/stock").then(r=>r.json()).then(d=>{stock=d.out;lowMap=d.low||{};applyStock()}).catch(()=>applyStock());
 if($("#track"))$("#track").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({no:$("#no").value,email:$("#em").value})}),o=r.ok&&await r.json();
@@ -213,5 +220,6 @@ if($("#staff")){staff();
   if(e.target.id=="csv"){const rows=[["number","name","email","address","total","status","items"],...window.__orders.map(x=>[x.number,x.family_name+" "+x.given_name,x.email,x.address,x.total,STATUS[x.status],x.items.map(t=>t.qty+"x "+P[t.i].n+" "+t.size).join("; ")])];
    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));a.download="orders.csv";a.click()}}}
 // keep the two product buttons together, above size details
-if($("#flip"))$("#flip").before($("#add"));
+
 if($("#add"))$("#add").insertAdjacentHTML("afterend",' <a id="view" href="cart.html" hidden><u>View cart</u></a>');
+if($("#add")){const w=document.createElement("div");w.className="actions";$("#fit").before(w);w.append($("#add"),$("#flip"),$("#view"))}
