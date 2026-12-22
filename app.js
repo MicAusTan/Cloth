@@ -48,158 +48,134 @@ const art=(p,c=p.c[0],back=false)=>{
 const disc=p=>`<span class="disc" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}"></span>`;
 // Photo in images/ (tee.jpg, hoodie.jpg, pants.jpg) replaces the drawing
 const pic=p=>`<div class="pic">${art(p)}<img src="images/${p.n.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc(p):""}</div>`;
-const $=s=>document.querySelector(s);
-let stock=[],lowMap={};
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const SIZES=["S","M","L","XL"],STATUS=["Received","Packed","Shipped","Delivered"];
+let stock=[],lowMap={},gen=0;
 const out=(i,s)=>stock.includes(i+s);
-const STATUS=["Received","Packed","Shipped","Delivered"];
-const SAMPLE=[{no:"MP-104233",total:"$74",status:1,name:"Sato Ren",email:"ren@manpuku.example",address:"2-4 Sample Street",items:["2× Shuden Tee, M"]},{no:"MP-104198",total:"$124",status:2,name:"Mori Aya",email:"aya@manpuku.example",address:"18 Example Road",items:["1× Yofukashi Hoodie, L","1× Sanpo Pants, M"]}];
-const read=()=>{try{return JSON.parse(localStorage.getItem("orders"))||SAMPLE}catch(e){return SAMPLE}};
-const write=o=>{try{localStorage.setItem("orders",JSON.stringify(o))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
-const alertLine=m=>{$(".ship").textContent=m};
+const still=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
 let cart=[];try{cart=JSON.parse(localStorage.getItem("manpuku2"))||[]}catch(e){}
 function add(i,color,size){if(out(i,size))return;const x=cart.find(x=>x.i==i&&x.color==color&&x.size==size);x?x.qty=(x.qty||1)+1:cart.push({i,color,size,qty:1});save()}
 function save(){try{localStorage.setItem("manpuku2",JSON.stringify(cart))}catch(e){}$("#count").textContent=cart.reduce((s,x)=>s+(x.qty||1),0)}
-save();
-if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="/product?id=${i}">${art(p)}</a>`).join("");
-if($("#stack"))$("#stack").innerHTML=[3,1,8,12].map((i,k)=>art(P[i],["#2b2b2b","#8fa68b","#ffffff","#2b2b2b"][k])).join("");
-if($("#tally"))$("#tally").textContent=`${P.length} pieces, ${P.filter(p=>p.cd).length} with a CD`;
-if($("#grid"))$("#grid").innerHTML=P.map((p,i)=>`<a href="/product?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`).join("");
-if($("#product")){
- const p=P[new URLSearchParams(location.search).get("id")]||P[0];let color=p.c[0],size="M",back=false;
- $("#product").innerHTML=`${pic(p)}<div><h1>${p.n}</h1><p class="price">$${p.p}</p>
- <div class="pick">${p.c.map((c,i)=>`<button class="dot" style="background:${c}" data-c="${c}" aria-label="Color ${i+1}" aria-pressed="${!i}"></button>`).join("")}</div>
- <div class="pick">${["S","M","L","XL"].map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div><button id="flip">See the back</button> <button id="add">Add to cart</button>${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button id="play" class="pp" data-pp="${P.indexOf(p)}" data-label="Listen" aria-pressed="false">Listen</button> <small>${p.cd.name}</small></div>`:""}</div>`;
- $("#product").onclick=e=>{const b=e.target.closest("button");if(!b)return;
-  if(b.id=="flip"){back=!back;b.textContent=back?"See the front":"See the back";const s=$(".pic svg");if(s){s.outerHTML=art(p,color,back);$(".pic svg").classList.add("turned")}return}
-  if(b.id=="play")return;
-  if(b.id){add(P.indexOf(p),color,size);b.textContent="Added ✓";setTimeout(()=>b.textContent="Add to cart",900);$("#view").hidden=false;return}
-  b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));
-  if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.outerHTML=art(p,color,back)}
-  $("#add").textContent="Add to cart"};
+const row=(p)=>`<div class="row"><span>${p.n}</span><span>$${p.p}</span></div>`;
+const card=(p,i)=>`<a href="/product?id=${i}">${pic(p)}${row(p)}</a>`;
+const cdVars=p=>`--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}`;
+
+/* ---------- music: one player that outlives page changes ---------- */
+const AU=new Audio();AU.preload="none";let cur=null,level=40;
+try{const v=localStorage.getItem("volume");if(v!==null)level=+v}catch(e){}
+// squared so the low end of the slider has room
+const setVolume=v=>{level=v;AU.volume=(v/100)**2;try{localStorage.setItem("volume",v)}catch(e){}$$(".vol input").forEach(i=>i.value=v)};
+setVolume(level);
+// iOS ignores volume set from a page, so no slider there
+const canVolume=(()=>{const a=new Audio();a.volume=.5;return a.volume===.5})()&&!/iP(hone|ad|od)/.test(navigator.userAgent);
+const volHTML=()=>canVolume?`<label class="vol"><span>Vol</span><input type="range" min="0" max="100" value="${level}" aria-label="Volume"></label>`:"";
+const fmt=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
+function play(i){if(cur===i){AU.paused?AU.play():AU.pause();return}cur=i;AU.src=P[i].cd.track+".mp3";AU.play().catch(()=>{})}
+const bar=document.createElement("aside");bar.className="player-bar";bar.hidden=true;bar.setAttribute("aria-label","Music player");
+bar.innerHTML=`<span class="cdbig"></span><div class="now"><b></b><small></small></div><button class="pp" data-label="Play">Play</button>${volHTML()}<button class="stop" aria-label="Stop and close player">✕</button>`;
+function sync(){
+ bar.hidden=cur===null||!!$("#albums");document.body.classList.toggle("playing",!bar.hidden);
+ if(cur!==null){const p=P[cur];bar.querySelector(".cdbig").style.cssText=cdVars(p);bar.querySelector("b").textContent=p.cd.name;bar.querySelector("small").textContent=p.cd.title;bar.querySelector(".pp").dataset.pp=cur}
+ $$("[data-pp]").forEach(b=>{const on=+b.dataset.pp===cur&&!AU.paused;b.textContent=on?"Pause":b.dataset.label;b.setAttribute("aria-pressed",on);
+  const box=b.closest(".cdcard,#product,.player-bar"),d=box&&box.querySelector(".disc,.cdbig");if(d)d.classList.toggle("spin",on)});
+ progress();
 }
-const emptyHTML=()=>`<div class="empty"><h2>Nothing in your cart yet</h2><p>Start with one of these.</p><div class="grid">${[0,3,10].map(i=>`<a href="/product?id=${i}"><div class="pic">${art(P[i])}</div><div class="row"><span>${P[i].n}</span><span>$${P[i].p}</span></div></a>`).join("")}</div><p><a class="btn" href="/shop">Browse all shirts</a></p></div>`;
+function progress(){$$(".cdcard").forEach(c=>{const mine=+c.querySelector(".pp").dataset.pp===cur;c.querySelector(".seek").value=mine?AU.currentTime/(AU.duration||1)*1000:0;c.querySelector(".time").textContent=mine?fmt(AU.currentTime)+" / "+fmt(AU.duration):"0:00"})}
+AU.onplay=AU.onpause=AU.onended=sync;AU.ontimeupdate=progress;
+
+/* ---------- empty cart: the capsule ring ---------- */
+const emptyHTML=()=>`<div class="empty"><h2>Nothing in your cart yet</h2><p><a class="btn" href="/shop">Browse all shirts</a></p></div>
+<section class="gacha" aria-labelledby="gh"><h2 id="gh">You might like</h2>
+<div class="stage"><div class="ring">${P.map((p,i)=>`<a href="/product?id=${i}" style="--i:${i}" draggable="false" aria-label="${p.n}, $${p.p}">${art(p)}</a>`).join("")}</div></div>
+<p class="pickname" aria-live="polite"></p>
+<div class="turns"><button data-turn="-1" aria-label="Previous">←</button><button class="spinit"><i aria-hidden="true"></i>Spin</button><button data-turn="1" aria-label="Next">→</button></div></section>`;
+function gacha(){
+ const g=$(".gacha");if(!g)return;const ring=g.querySelector(".ring"),items=[...ring.children],N=items.length,name=g.querySelector(".pickname");let k=0,timer,x0=null,dragged=false;
+ const go=(n,long)=>{k=n;const front=((k%N)+N)%N,wait=still()?0:long?2600:450;
+  ring.style.transitionDuration=wait+"ms";ring.style.setProperty("--k",k);clearTimeout(timer);
+  items.forEach((a,i)=>{a.classList.toggle("front",i==front&&!long);a.tabIndex=i==front?0:-1});
+  const land=()=>{items[front].classList.add("front");name.innerHTML=`<a href="/product?id=${front}">${P[front].n} · $${P[front].p}</a>`};
+  if(long){name.textContent="…";timer=setTimeout(land,wait)}else land()};
+ go(0);
+ g.querySelectorAll("[data-turn]").forEach(b=>b.onclick=()=>go(k+ +b.dataset.turn));
+ g.querySelector(".spinit").onclick=()=>go(k+N*2+1+Math.random()*(N-1)|0,true);
+ // a side item turns to the front first; the front one opens
+ ring.onclick=e=>{const a=e.target.closest("a");if(!a)return;const i=items.indexOf(a),front=((k%N)+N)%N;if(dragged||i!=front){e.preventDefault();e.stopPropagation();if(!dragged){let d=i-front;if(d>N/2)d-=N;if(d<-N/2)d+=N;go(k+d)}}};
+ const stage=g.querySelector(".stage");
+ stage.onpointerdown=e=>{x0=e.clientX;dragged=false};
+ stage.onpointerup=stage.onpointercancel=e=>{if(x0===null)return;const d=e.clientX-x0;x0=null;if(Math.abs(d)>30){dragged=true;go(k-Math.sign(d)*Math.max(1,Math.round(Math.abs(d)/90)))}};
+}
+
+/* ---------- cart ---------- */
 function draw(){
  const empty=!cart.length;
- $("#items").innerHTML=empty?emptyHTML():cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${["S","M","L","XL"].map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span class="qty"><button data-step="-1" data-at="${n}" aria-label="One less">−</button>${x.qty||1}<button data-step="1" data-at="${n}" aria-label="One more">+</button></span><span>$${p.p*(x.qty||1)}</span><button data-n="${n}">Remove</button></div>`}).join("");
- $("#summary").hidden=empty;
+ $(".cartgrid").classList.toggle("solo",empty);
+ $("#items").innerHTML=empty?emptyHTML():cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${SIZES.map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span class="qty"><button data-step="-1" data-at="${n}" aria-label="One less">−</button>${x.qty||1}<button data-step="1" data-at="${n}" aria-label="One more">+</button></span><span>$${p.p*(x.qty||1)}</span><button data-n="${n}">Remove</button></div>`}).join("");
+ $("#summary").hidden=empty;if(empty)gacha();
  const sum=cart.reduce((s,x)=>s+P[x.i].p*(x.qty||1),0),ship=!sum||sum>=107?0:7;
  $("#sub").textContent="$"+sum;$("#shipcost").textContent=ship?"$"+ship:"Free";$("#total").textContent="$"+(sum+ship);
  $("#bar i").style.width=Math.min(100,sum/107*100)+"%";
  $("#shipnote").textContent=ship?`Add $${107-sum} more for free shipping.`:"You have free shipping.";
 }
-document.addEventListener("click",e=>{const d=e.target.dataset;if(d.l){cart[d.l].color=d.c;save();draw()}});
-document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size){cart[d.size].size=e.target.value;save()}});
-if($("#items")){draw();
+function cartPage(){
+ draw();
  $("#items").onclick=e=>{const n=e.target.dataset.n;if(n){cart.splice(n,1);save();draw()}};
- $("form").onsubmit=async e=>{e.preventDefault();const f=e.target,v=[...f.querySelectorAll("input")].map(x=>x.value.trim()),btn=f.querySelector("button");btn.disabled=true;const was=btn.textContent;btn.textContent="Placing order…";
-  try{const r=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({family:v[0],given:v[1],email:v[2],address:v[3],items:cart.map(x=>({i:x.i,size:x.size,color:x.color,qty:x.qty||1}))})}),d=await r.json();
-   if(!r.ok){alertLine(d.error||"Something went wrong.");btn.disabled=false;return}
-   const total=$("#total").textContent;cart=[];save();draw();$("#items").innerHTML=`<div class="empty"><h2>Order placed</h2><p>Your order number is <b>${d.number}</b>. Keep it, with your email, to track the order.</p><p><a class="btn" href="/track">Track this order</a></p></div>`;f.reset()}catch(x){alertLine("Can't reach the store. Try again.")}
+ const f=$("#summary form");f.noValidate=true;
+ const inputs=[...f.querySelectorAll("input")];
+ const check=i=>{const v=i.value.trim(),m=!v?`Add your ${i.placeholder.toLowerCase()} so we can send this.`:i.type=="email"&&!/^\S+@\S+\.\S+$/.test(v)?"Check that email address.":"";
+  i.nextElementSibling.textContent=m;i.classList.toggle("bad",!!m);return !m};
+ inputs.forEach(i=>{i.insertAdjacentHTML("afterend",'<small class="err" aria-live="polite"></small>');i.oninput=()=>i.classList.contains("bad")&&check(i)});
+ f.onsubmit=async e=>{e.preventDefault();const bad=inputs.filter(i=>!check(i));if(bad.length)return bad[0].focus();
+  const btn=f.querySelector("button"),note=$("#shipnote"),was=btn.textContent;btn.disabled=true;btn.textContent="Placing order…";
+  const v=Object.fromEntries(inputs.map(i=>[i.name,i.value.trim()]));
+  try{const r=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({given:v.first,family:v.last,email:v.email,address:v.address,items:cart.map(x=>({i:x.i,size:x.size,color:x.color,qty:x.qty||1}))})}),d=await r.json().catch(()=>({}));
+   if(!r.ok||!d.number)$("#formerr").textContent=d.error||"Something went wrong. Try again.";
+   else{cart=[];save();draw();$("#items").innerHTML=`<div class="empty"><h2>Order placed</h2><p>Your order number is <b>${esc(d.number)}</b>. Keep it, with your email, to track the order.</p><p><a class="btn" href="/track">Track this order</a></p></div>`;f.reset();scrollTo({top:0})}
+  }catch(x){$("#formerr").textContent="Can’t reach the store. Try again."}
   btn.disabled=false;btn.textContent=was};
 }
 
-const AU=new Audio();AU.preload="none";let cur=null;
-const fmt=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
-const src=cd=>cd.track+".mp3";
-function play(btn,cd){if(cur&&cur.btn===btn){AU.paused?AU.play():AU.pause();return}cur={btn,cd};AU.src=src(cd);AU.play().catch(()=>{});}
-function sync(){document.querySelectorAll("[data-pp]").forEach(b=>{const on=cur&&cur.btn===b&&!AU.paused;b.textContent=on?"Pause":b.dataset.label;b.setAttribute("aria-pressed",on);
- const box=b.closest(".cdcard,#product"),d=box&&box.querySelector(".disc,.cdbig");if(d)d.classList.toggle("spin",on)})}
-AU.onplay=AU.onpause=AU.onended=sync;
-AU.ontimeupdate=()=>{const box=cur&&cur.btn.closest(".cdcard");if(!box)return;box.querySelector(".seek").value=AU.currentTime/(AU.duration||1)*1000;box.querySelector(".time").textContent=fmt(AU.currentTime)+" / "+fmt(AU.duration)};
-document.addEventListener("click",e=>{const b=e.target.closest(".pp");if(b){const cd=P[+b.dataset.pp].cd;play(b,cd)}});
-document.addEventListener("input",e=>{if(e.target.classList.contains("seek")&&cur&&AU.duration)AU.currentTime=e.target.value/1000*AU.duration});
-if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd?`<article class="cdcard"><span class="cdbig" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player"><button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button><input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span></div><a class="btn" href="/product?id=${i}">Get the shirt · $${p.p}</a></div></article>`:"").join("");
-if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?`<a href="/product?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`:"").join("");
-
-if($("#filters"))$("#filters").onclick=e=>{const f=e.target.dataset.f;if(!f)return;
- $("#filters").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b==e.target));
- $("#grid").querySelectorAll(":scope>*").forEach((el,i)=>el.hidden=!(f=="all"||(f=="cd"?P[i].cd:P[i].t==f)))};
-
-document.querySelectorAll("nav a:not(:first-child)").forEach(l=>{if((location.pathname.replace(/\.html$/,"").replace(/\/index$/,"/")||"/")==l.getAttribute("href"))l.setAttribute("aria-current","page")});
-
-document.querySelectorAll(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
-document.addEventListener("click",e=>{const b=e.target.closest(".quick");if(!b)return;const i=+b.dataset.q;add(i,P[i].c[0],"M");b.textContent="✓";setTimeout(()=>b.textContent="+",1000)});
-const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");see.unobserve(e.target)}}));
-document.querySelectorAll(".grid>*,main h2,.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
-
-// Record transition: the disc rolls in, covers the screen, then rolls off on the next page
-const PAGES=[["index","Home"],["shop","Shirts"],["listen","Listen"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"],["staff","Staff"]];
-const at=u=>{const f=(new URL(u,location.href).pathname.split("/").pop()||"index").replace(".html","");return Math.max(0,PAGES.findIndex(p=>p[0]==(f=="product"?"shop":f)))};
-const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
-deck.innerHTML='<div class="lp"><i></i><div class="wheel">'+PAGES.map((p,i)=>`<b style="--a:${225+i*36}deg">${p[1]}</b>`).join("")+'</div></div>';document.body.append(deck);
-const turn=n=>{deck.querySelector(".wheel").style.rotate=-n*36+"deg";deck.querySelectorAll("b").forEach((b,i)=>b.classList.toggle("on",i==n))};
-try{if(sessionStorage.getItem("spin")){sessionStorage.removeItem("spin");turn(at(location.pathname));deck.classList.add("out")}}catch(e){}
-document.addEventListener("click",e=>{
- const l=e.target.closest("a[href]");
- if(!l||e.ctrlKey||e.metaKey||e.shiftKey||!/^\/[a-z]*([?#]|$)/.test(l.getAttribute("href"))||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
- const here=u=>(u.pathname.replace(/\.html$/,"").replace(/\/index$/,"/")||"/")+u.search;
- if(here(l)==here(location)){e.preventDefault();scrollTo({top:0,behavior:"smooth"});return}
- e.preventDefault();try{sessionStorage.setItem("spin",1)}catch(x){}
- turn(at(location.pathname));deck.className="deck in";
- setTimeout(()=>turn(at(l.href)),350);setTimeout(()=>location.href=l.href,1000);
-});
-addEventListener("pageshow",e=>{if(e.persisted)deck.className="deck"});
-// cart count bumps when something lands in it
-const count=$("#count");document.body.insertAdjacentHTML("beforeend",'<p class="sr" role="status" id="say"></p>');let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump");setTimeout(()=>count.classList.remove("bump"),320)}if(n>last)$("#say").textContent=`Added to cart. ${n} ${n==1?"item":"items"} in your cart.`;last=n}).observe(count,{childList:true});
-if($("#product")){const id=+new URLSearchParams(location.search).get("id")||0;
- $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(n=>{const i=(id+n)%P.length,p=P[i];return `<a href="/product?id=${i}">${pic(p)}<div class="row"><span>${p.n}</span><span>$${p.p}</span></div></a>`}).join("")+'</div>')}
-
-if($("#filters")&&location.hash){const b=$(`[data-f="${location.hash.slice(1)}"]`);if(b)b.click()}
-
-if($("#filters")&&location.hash){const b=$(`[data-f="${location.hash.slice(1)}"]`);if(b)b.click()}
-if($(".eq"))$(".eq").innerHTML=Array.from({length:64},()=>`<i style="height:${15+Math.random()*85|0}%;animation-duration:${(.35+Math.random()*.8).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"></i>`).join("");
-if($("#product")){
- const pants=$("#add")&&P[+new URLSearchParams(location.search).get("id")||0].t=="pants";
+/* ---------- other pages ---------- */
+function productPage(){
+ const id=+new URLSearchParams(location.search).get("id")||0,p=P[id]||P[0],n=P.indexOf(p),pants=p.t=="pants";let color=p.c[0],size="M",back=false;
  const fit={S:[.84,104,68],M:[.92,112,71],L:[1,120,74],XL:[1.08,128,77]};
- $("#add").insertAdjacentHTML("beforebegin",'<p id="fit"></p>');
- const set=s=>{const[k,w,l]=fit[s];$("#product .pic").style.setProperty("--s",k);$("#fit").textContent=pants?`Waist ${w-36} cm · Length ${l+30} cm`:`Chest ${w} cm · Length ${l} cm`};
- set("M");$("#product").addEventListener("click",e=>{if(e.target.dataset.s)set(e.target.dataset.s)});
+ $("#product").innerHTML=`${pic(p)}<div><h1>${p.n}</h1><p class="price">$${p.p}</p>
+ <div class="pick">${p.c.map((c,i)=>`<button class="dot" style="background:${c}" data-c="${c}" aria-label="Color ${i+1}" aria-pressed="${!i}"></button>`).join("")}</div>
+ <div class="pick">${SIZES.map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div>
+ <div class="actions"><button id="add">Add to cart</button><button id="flip">See the back</button><a id="view" href="/cart" hidden><u>View cart</u></a></div>
+ <p id="low" class="ship"></p><p id="fit"></p><details><summary>Size guide</summary><p>S: chest 104, length 68, waist 68<br>M: chest 112, length 71, waist 76<br>L: chest 120, length 74, waist 84<br>XL: chest 128, length 77, waist 92<br>All in cm.</p></details>
+ ${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button class="pp" data-pp="${n}" data-label="Listen" aria-pressed="false">Listen</button> <small>${p.cd.name}</small></div>`:""}</div>`;
+ const measure=()=>{const[k,w,l]=fit[size];$("#product .pic").style.setProperty("--s",k);$("#fit").textContent=pants?`Waist ${w-36} cm · Length ${l+30} cm`:`Chest ${w} cm · Length ${l} cm`;const left=lowMap[n+size];$("#low").textContent=left?`Only ${left} left in this size.`:""};
+ measure();
+ $("#product").onclick=e=>{const b=e.target.closest("button");if(!b||b.classList.contains("pp"))return;
+  if(b.id=="flip"){back=!back;b.textContent=back?"See the front":"See the back";const s=$(".pic svg");if(s){s.outerHTML=art(p,color,back);$(".pic svg").classList.add("turned")}return}
+  if(b.id=="add"){add(n,color,size);b.textContent="Added ✓";setTimeout(()=>b.textContent="Add to cart",900);$("#view").hidden=false;return}
+  b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));
+  if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.outerHTML=art(p,color,back)}
+  measure();$("#add").textContent="Add to cart"};
+ $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(k=>{const i=(n+k)%P.length;return card(P[i],i)}).join("")+'</div>');
 }
-if($("#items")){const f=$("form"),send=f.onsubmit;f.noValidate=true;
- const check=i=>{const v=i.value.trim(),m=!v?`Add your ${i.placeholder.toLowerCase()} so we can send this.`:i.type=="email"&&!/^\S+@\S+\.\S+$/.test(v)?"Check that email address.":"";
-  i.nextElementSibling.textContent=m;i.classList.toggle("bad",!!m);return !m};
- f.querySelectorAll("input").forEach(i=>{i.insertAdjacentHTML("afterend",'<small class="err" aria-live="polite"></small>');i.oninput=()=>i.classList.contains("bad")&&check(i)});
- f.onsubmit=e=>{e.preventDefault();const bad=[...f.querySelectorAll("input")].filter(i=>!check(i));bad.length?bad[0].focus():send(e)};
-}
-
-if($("#filters")){const s=document.createElement("select");s.id="drop";s.setAttribute("aria-label","Filter");
- s.innerHTML=[...$("#filters").children].map(b=>`<option value="${b.dataset.f}">${b.textContent}</option>`).join("");
- s.value=$("#filters [aria-pressed=true]").dataset.f;s.onchange=()=>$(`[data-f="${s.value}"]`).click();$("#filters").before(s)}
-
-document.addEventListener("click",e=>{const d=e.target.dataset;if(!d.step)return;const x=cart[d.at];x.qty=Math.max(1,(x.qty||1)+ +d.step);save();draw()});
-if($("#filters")){
- $("#drop").remove();
+function shopPage(){
+ const filters=$("#filters"),opts=[...filters.children];
  const box=document.createElement("div");box.className="dd";
- const opts=[...$("#filters").children];
  box.innerHTML=`<button class="dd-top" aria-expanded="false"></button><div class="dd-list">${opts.map(b=>`<button data-go="${b.dataset.f}">${b.textContent}</button>`).join("")}</div>`;
- $("#filters").before(box);
- const top=box.firstChild,open=v=>{box.classList.toggle("open",v);top.setAttribute("aria-expanded",v)};
- const label=()=>top.textContent=$("#filters [aria-pressed=true]").textContent;label();
- top.onclick=()=>open(!box.classList.contains("open"));
- document.addEventListener("click",e=>{if(e.target.dataset.go){$(`[data-f="${e.target.dataset.go}"]`).click();open(false)}else if(!box.contains(e.target))open(false)});
- document.addEventListener("keydown",e=>{if(e.key=="Escape")open(false)});
+ filters.before(box);
  const q=document.createElement("input");q.type="search";q.placeholder="Search shirts, pants, hoodies";q.setAttribute("aria-label","Search");$("#grid").before(q);
- const apply=()=>{const f=$("#filters [aria-pressed=true]").dataset.f,s=q.value.trim().toLowerCase();
-  [...$("#grid").children].forEach((el,i)=>el.hidden=!((f=="all"||(f=="cd"?P[i].cd:P[i].t==f))&&P[i].n.toLowerCase().includes(s)));label()};
- q.oninput=apply;$("#filters").addEventListener("click",apply);
+ const apply=()=>{const on=$("#filters [aria-pressed=true]"),f=on.dataset.f,s=q.value.trim().toLowerCase();
+  [...$("#grid").children].forEach((el,i)=>el.hidden=!((f=="all"||(f=="cd"?P[i].cd:P[i].t==f))&&P[i].n.toLowerCase().includes(s)));box.firstChild.textContent=on.textContent};
+ q.oninput=apply;
+ filters.onclick=e=>{if(!e.target.dataset.f)return;opts.forEach(b=>b.setAttribute("aria-pressed",b==e.target));apply()};
+ const b=location.hash&&opts.find(b=>b.dataset.f==location.hash.slice(1));b?b.click():apply();
 }
-if($("#fit"))$("#fit").insertAdjacentHTML("afterend",'<details><summary>Size guide</summary><p>S: chest 104, length 68, waist 68<br>M: chest 112, length 71, waist 76<br>L: chest 120, length 74, waist 84<br>XL: chest 128, length 77, waist 92<br>All in cm.</p></details>');
-
-const SIZES=["S","M","L","XL"];
-function applyStock(){
-document.querySelectorAll(".card").forEach(c=>{const b=c.querySelector(".quick"),i=+b.dataset.q,free=SIZES.filter(s=>!out(i,s));
- if(!free.length){b.remove();c.insertAdjacentHTML("beforeend",'<span class="sold">Sold out</span>')}
- else{if(out(i,"M"))b.onclick=()=>add(i,P[i].c[0],free[0]);if(SIZES.some(s=>lowMap[i+s]))c.insertAdjacentHTML("beforeend",'<span class="sold few">Few left</span>')}});
-if($("#add")){const i=+new URLSearchParams(location.search).get("id")||0,btns=[...document.querySelectorAll("#product [data-s]")];
- btns.forEach(b=>{if(out(i,b.dataset.s)){b.disabled=true;b.title="Sold out"}});
- const free=btns.filter(b=>!b.disabled);
- if(!free.length){$("#add").disabled=true;$("#add").textContent="Sold out"}else if(out(i,"M"))free[0].click()
- if(!$("#low")){$(".actions").insertAdjacentHTML("afterend",'<p id="low" class="ship"></p>');const show=()=>{const sb=document.querySelector("#product [data-s][aria-pressed=true]"),n=sb&&lowMap[i+sb.dataset.s];$("#low").textContent=n?`Only ${n} left in this size.`:""};$("#product").addEventListener("click",()=>setTimeout(show));show()}}
+function trackPage(){
+ $("#track").onsubmit=async e=>{e.preventDefault();const res=$("#result");
+  try{const r=await fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({no:$("#no").value,email:$("#em").value})});
+   if(r.status==404){res.innerHTML="<p>No order matches that number and email.</p>";return}
+   if(!r.ok)throw 0;const o=await r.json();
+   res.innerHTML=`<h2>${esc(o.number)}</h2><ol class="steps">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}">${s}</li>`).join("")}</ol>`
+  }catch(x){res.innerHTML="<p>Can’t reach the store. Try again.</p>"}};
 }
-fetch("/api/stock").then(r=>r.json()).then(d=>{stock=d.out;lowMap=d.low||{};applyStock()}).catch(()=>applyStock());
-if($("#track"))$("#track").onsubmit=async e=>{e.preventDefault();const r=await fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({no:$("#no").value,email:$("#em").value})}),o=r.ok&&await r.json();
- $("#result").innerHTML=o?`<h2>${esc(o.number)}</h2><ol class="steps">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}">${s}</li>`).join("")}</ol>`:"<p>No order matches that number and email.</p>"};
 const J={"Content-Type":"application/json"},put=b=>fetch("/api/staff",{method:"PUT",headers:J,body:JSON.stringify(b)});
 async function staff(){const r=await fetch("/api/staff");
  if(r.status==401){$("#staff").innerHTML='<form id="login"><label class="lab"><span>Staff password</span><input type="password" id="pw" aria-label="Staff password" autocomplete="current-password"></label><button>Sign in</button><small class="err" id="lerr"></small></form>';
@@ -209,17 +185,104 @@ async function staff(){const r=await fetch("/api/staff");
  const inv=P.map((p,i)=>`<div class="line"><b style="margin-right:auto">${p.n}</b>${SIZES.map(s=>`<span class="qty"><small>${s}</small><button data-rs="-1" data-i="${i}" data-s="${s}" aria-label="One less ${s}">−</button><span class="${q.get(i+s)?"":"zero"}">${q.get(i+s)??0}</span><button data-rs="1" data-i="${i}" data-s="${s}" aria-label="One more ${s}">+</button></span>`).join("")}</div>`).join("");
  $("#staff").innerHTML=`<div class="stats"><b>${o.length}<small>Orders</small></b><b>$${money}<small>Sales</small></b><b>${o.filter(x=>x.status<2).length}<small>To ship</small></b><b>${st.filter(x=>!x.qty).length}<small>Sizes sold out</small></b></div>`
  +`<details><summary>Inventory</summary>${inv}</details><h2>Orders</h2><div class="pick"><input type="search" id="find" placeholder="Search orders" aria-label="Search orders"><button id="csv">Export CSV</button><button id="out">Sign out</button></div>`
- +o.map(x=>`<article class="order" data-t="${esc((x.number+x.family_name+x.given_name+x.email).toLowerCase())}"><div class="row"><span>${esc(x.number)} · ${esc(x.family_name)} ${esc(x.given_name)}</span><span>$${x.total}</span></div><p>${x.items.map(t=>`${t.qty}× ${esc(P[t.i].n)}, ${t.size}`).join("<br>")}</p><p>${esc(x.address)} · ${esc(x.email)}</p><div class="pick"><select data-o="${esc(x.number)}" aria-label="Status">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select><button data-rm="${esc(x.number)}">Delete</button></div></article>`).join("")||"<p>No orders yet.</p>"}
-if($("#staff")){staff();
+ +o.map(x=>`<article class="order" data-t="${esc((x.number+x.given_name+" "+x.family_name+x.email).toLowerCase())}"><div class="row"><span>${esc(x.number)} · ${esc(x.given_name)} ${esc(x.family_name)}</span><span>$${x.total}</span></div><p>${x.items.map(t=>`${t.qty}× ${esc(P[t.i].n)}, ${t.size}`).join("<br>")}</p><p>${esc(x.address)} · ${esc(x.email)}</p><div class="pick"><select data-o="${esc(x.number)}" aria-label="Status">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select><button data-rm="${esc(x.number)}">Delete</button></div></article>`).join("")||"<p>No orders yet.</p>"}
+function staffPage(){staff();
  $("#staff").onchange=async e=>{if(e.target.dataset.o){await put({number:e.target.dataset.o,status:+e.target.value});staff()}};
  $("#staff").oninput=e=>{if(e.target.id=="find")document.querySelectorAll(".order").forEach(x=>x.hidden=!x.dataset.t.includes(e.target.value.toLowerCase()))};
  $("#staff").onclick=async e=>{const d=e.target.dataset;
   if(d.rs){await put({restock:{i:+d.i,size:d.s,delta:+d.rs}});const open=document.querySelector("#staff details").open;await staff();document.querySelector("#staff details").open=open}
   if(d.rm&&confirm("Delete order "+d.rm+"?")){await put({remove:d.rm});staff()}
   if(e.target.id=="out"){await fetch("/api/staff",{method:"DELETE"});staff()}
-  if(e.target.id=="csv"){const rows=[["number","name","email","address","total","status","items"],...window.__orders.map(x=>[x.number,x.family_name+" "+x.given_name,x.email,x.address,x.total,STATUS[x.status],x.items.map(t=>t.qty+"x "+P[t.i].n+" "+t.size).join("; ")])];
+  if(e.target.id=="csv"){const rows=[["number","name","email","address","total","status","items"],...window.__orders.map(x=>[x.number,x.given_name+" "+x.family_name,x.email,x.address,x.total,STATUS[x.status],x.items.map(t=>t.qty+"x "+P[t.i].n+" "+t.size).join("; ")])];
    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));a.download="orders.csv";a.click()}}}
-// keep the two product buttons together, above size details
 
-if($("#add"))$("#add").insertAdjacentHTML("afterend",' <a id="view" href="/cart" hidden><u>View cart</u></a>');
-if($("#add")){const w=document.createElement("div");w.className="actions";$("#fit").before(w);w.append($("#add"),$("#flip"),$("#view"))}
+function applyStock(){
+ $$(".card").forEach(c=>{const b=c.querySelector(".quick");if(!b||c.querySelector(".sold"))return;const i=+b.dataset.q,free=SIZES.filter(s=>!out(i,s));
+  if(!free.length){b.remove();c.insertAdjacentHTML("beforeend",'<span class="sold">Sold out</span>')}
+  else{if(out(i,"M"))b.onclick=()=>add(i,P[i].c[0],free[0]);if(SIZES.some(s=>lowMap[i+s]))c.insertAdjacentHTML("beforeend",'<span class="sold few">Few left</span>')}});
+ if($("#add")){const i=+new URLSearchParams(location.search).get("id")||0,btns=$$("#product [data-s]");
+  btns.forEach(b=>{if(out(i,b.dataset.s)){b.disabled=true;b.title="Sold out"}});
+  const free=btns.filter(b=>!b.disabled);
+  if(!free.length){$("#add").disabled=true;$("#add").textContent="Sold out"}else free.find(b=>b.getAttribute("aria-pressed")=="true")?free.find(b=>b.getAttribute("aria-pressed")=="true").click():free[0].click()}
+}
+
+/* ---------- runs after every page change ---------- */
+const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("in");see.unobserve(e.target)}}));
+const norm=p=>p.replace(/\.html$/,"").replace(/\/index$/,"/")||"/";
+function page(){
+ const mine=++gen;
+ if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="/product?id=${i}">${art(p)}</a>`).join("");
+ if($("#stack"))$("#stack").innerHTML=[3,1,8,12].map((i,k)=>art(P[i],["#2b2b2b","#8fa68b","#ffffff","#2b2b2b"][k])).join("");
+ if($("#tally"))$("#tally").textContent=`${P.length} pieces, ${P.filter(p=>p.cd).length} with a CD`;
+ if($("#grid"))$("#grid").innerHTML=P.map(card).join("");
+ if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?card(p,i):"").join("");
+ if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player"><button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button><input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span>${volHTML()}</div><a class="btn" href="/product?id=${i}">Get the shirt · $${p.p}</a></div></article>`:"").join("");
+ if($(".eq"))$(".eq").innerHTML=Array.from({length:64},()=>`<i style="height:${15+Math.random()*85|0}%;animation-duration:${(.35+Math.random()*.8).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"></i>`).join("");
+ if($("#product"))productPage();
+ $$(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
+ if($("#filters"))shopPage();
+ if($("#items"))cartPage();
+ if($("#track"))trackPage();
+ if($("#staff"))staffPage();
+ $$(".grid>*,main h2:not(#gh),.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
+ $$("body>nav a:not(:first-child)").forEach(l=>norm(location.pathname)==l.getAttribute("href")?l.setAttribute("aria-current","page"):l.removeAttribute("aria-current"));
+ sync();
+ if($(".card,#add"))fetch("/api/stock").then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(mine!=gen)return;stock=d.out;lowMap=d.low||{};applyStock()}).catch(()=>{});
+}
+
+/* ---------- record transition + page swapping (keeps the music going) ---------- */
+const PAGES=[["index","Home"],["shop","Shirts"],["listen","Listen"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"],["staff","Staff"]];
+const at=u=>{const f=(new URL(u,location.href).pathname.split("/").pop()||"index").replace(".html","");return Math.max(0,PAGES.findIndex(p=>p[0]==(f=="product"?"shop":f)))};
+const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
+deck.innerHTML='<div class="lp"><i></i><div class="wheel">'+PAGES.map((p,i)=>`<b style="--a:${225+i*36}deg">${p[1]}</b>`).join("")+'</div></div>';
+const turn=n=>{deck.querySelector(".wheel").style.rotate=-n*36+"deg";deck.querySelectorAll("b").forEach((b,i)=>b.classList.toggle("on",i==n))};
+const key=u=>norm(u.pathname)+u.search;
+let shown=new URL(location.href),nav=0,timers=[];
+const wait=ms=>new Promise(r=>timers.push(setTimeout(r,ms)));
+async function go(url,push,y=0){
+ const me=++nav,spin=!still();timers.forEach(clearTimeout);timers=[];
+ if(spin){turn(at(shown));deck.className="deck in";timers.push(setTimeout(()=>turn(at(url)),350))}
+ let doc;
+ try{const[r]=await Promise.all([fetch(url.pathname+url.search),wait(spin?900:0)]);doc=new DOMParser().parseFromString(await r.text(),"text/html");if(!doc.querySelector("body>footer"))throw 0}
+ catch(e){if(me==nav)location.href=url.href;return}
+ if(me!=nav)return;
+ const top=$("body>nav"),foot=$("body>footer");while(top.nextSibling!=foot)top.nextSibling.remove();
+ for(let n=doc.querySelector("body>nav").nextSibling;n&&n!=doc.querySelector("body>footer");n=n.nextSibling)foot.before(document.importNode(n,true));
+ document.title=doc.title;
+ if(push)history.pushState(null,"",url.href);
+ shown=url;page();
+ scrollTo({top:y,behavior:"instant"});
+ if(url.hash&&!y){const t=document.getElementById(url.hash.slice(1));if(t)t.scrollIntoView({behavior:"instant"})}
+ const m=$("main");if(m){m.tabIndex=-1;m.focus({preventScroll:true})}
+ if(spin){deck.className="deck out";timers.push(setTimeout(()=>deck.className="deck",800))}
+}
+history.scrollRestoration="manual";
+addEventListener("popstate",e=>{const u=new URL(location.href);if(key(u)!=key(shown))go(u,false,e.state&&e.state.y||0)});
+
+/* ---------- one set of listeners for the whole visit ---------- */
+document.addEventListener("click",e=>{
+ const t=e.target,d=t.dataset,pp=t.closest(".pp"),quick=t.closest(".quick"),dd=$(".dd");
+ if(pp)play(+pp.dataset.pp);
+ if(t.closest(".stop")){AU.pause();cur=null;sync()}
+ if(quick){const i=+quick.dataset.q;add(i,P[i].c[0],"M");quick.textContent="✓";setTimeout(()=>quick.textContent="+",1000)}
+ if(d.l){cart[d.l].color=d.c;save();draw()}
+ if(d.step){const x=cart[d.at];x.qty=Math.max(1,(x.qty||1)+ +d.step);save();draw()}
+ if(dd){const set=v=>{dd.classList.toggle("open",v);dd.firstChild.setAttribute("aria-expanded",v)};
+  if(d.go){$(`[data-f="${d.go}"]`).click();set(false)}else if(t.closest(".dd-top"))set(!dd.classList.contains("open"));else if(!dd.contains(t))set(false)}
+ const l=t.closest("a[href]");
+ if(!l||e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey||l.target||l.hasAttribute("download")||!/^\/[a-z]*([?#]|$)/.test(l.getAttribute("href")))return;
+ e.preventDefault();const u=new URL(l.href);
+ if(key(u)==key(shown)){scrollTo({top:0,behavior:"smooth"});return}
+ history.replaceState({y:scrollY},"");go(u,true);
+});
+document.addEventListener("keydown",e=>{const dd=$(".dd");if(e.key=="Escape"&&dd){dd.classList.remove("open");dd.firstChild.setAttribute("aria-expanded",false)}});
+document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size){cart[d.size].size=e.target.value;save()}});
+document.addEventListener("input",e=>{const t=e.target;
+ if(t.closest(".vol"))setVolume(+t.value);
+ const c=t.classList.contains("seek")&&t.closest(".cdcard");if(c&&+c.querySelector(".pp").dataset.pp===cur&&AU.duration)AU.currentTime=t.value/1000*AU.duration});
+
+document.body.append(bar,deck);
+save();
+// cart count bumps when something lands in it
+const count=$("#count");document.body.insertAdjacentHTML("beforeend",'<p class="sr" role="status" id="say"></p>');let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump");setTimeout(()=>count.classList.remove("bump"),320);$("#say").textContent=`Added to cart. ${n} ${n==1?"item":"items"} in your cart.`}last=n}).observe(count,{childList:true});
+page();

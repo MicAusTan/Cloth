@@ -1,1 +1,1 @@
-{"name":"manpuku","private":true,"dependencies":{"@neondatabase/serverless":"^0.10.4"}}
+{"name":"manpuku","private":true,"dependencies":{"@electric-sql/pglite":"^0.6.4","@neondatabase/serverless":"^0.10.4"}}
