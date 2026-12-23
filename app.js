@@ -130,7 +130,10 @@ const setVol=(i,v)=>{vols[i]=v;try{localStorage.setItem("volumes",JSON.stringify
 applyVol();
 // iOS ignores volume set from a page, so no slider there
 const canVolume=(()=>{const a=new Audio();a.volume=.5;return a.volume===.5})()&&!/iP(hone|ad|od)/.test(navigator.userAgent);
-const volHTML=i=>canVolume?`<label class="vol" data-for="${i}"><span>Vol</span><input type="range" min="0" max="100" value="${lvl(i)}" aria-label="Volume"></label>`:"";
+const volHTML=i=>canVolume?`<div class="vol" data-for="${i}"><button type="button" class="volbtn" aria-label="Volume" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9q2 3 0 6M19 6q4 6 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><span class="volpop"><input type="range" min="0" max="100" value="${lvl(i)}" aria-label="Volume level"></span></div>`:"";
+// hover or keyboard focus opens the volume on a computer; a tap toggles it on touch screens
+document.addEventListener("click",e=>{const v=e.target.closest(".vol"),hit=e.target.closest(".volbtn");$$(".vol").forEach(x=>{const open=x===v&&(hit?!x.classList.contains("open"):true);x.classList.toggle("open",open);x.firstChild.setAttribute("aria-expanded",open)})});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const v=document.activeElement.closest(".vol");$$(".vol.open").forEach(x=>x.classList.remove("open"));if(v)document.activeElement.blur()}});
 const fmt=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
 const ICON={prev:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg>',next:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg>'};
 const skipBtns=(i)=>[`<button class="skipbtn" data-skip="-1"${i===undefined?"":` data-from="${i}"`} aria-label="Previous track">${ICON.prev}</button>`,`<button class="skipbtn" data-skip="1"${i===undefined?"":` data-from="${i}"`} aria-label="Next track">${ICON.next}</button>`];
@@ -469,7 +472,7 @@ function page(){
  if($("#tally"))$("#tally").textContent=`${LIVE().length} pieces, ${CDS.length} with a CD`;
  if($("#grid"))$("#grid").innerHTML=P.map(card).join("");
  if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?card(p,i):"").join("");
- if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd&&!p.gone?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player">${skipBtns(i)[0]}<button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button>${skipBtns(i)[1]}<input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span>${volHTML(i)}</div><a class="btn" href="/product?id=${i}">Get it · $${p.p}</a></div></article>`:"").join("");
+ if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd&&!p.gone?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player"><input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span><div class="ctl">${skipBtns(i)[0]}<button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button>${skipBtns(i)[1]}${volHTML(i)}</div></div><a class="btn" href="/product?id=${i}">Get it · $${p.p}</a></div></article>`:"").join("");
  if($(".eq"))$(".eq").innerHTML=Array.from({length:64},()=>`<i style="height:${15+Math.random()*85|0}%;animation-duration:${(.35+Math.random()*.8).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"></i>`).join("");
  if($("#product"))productPage();
  $$(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
