@@ -18,6 +18,7 @@ module.exports = async (req, res) => {
     const ALPHA = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
     const number = 'MPK-' + Array.from({ length: 7 }, () => ALPHA[crypto.randomInt(ALPHA.length)]).join('');
     const perSize = new Map(); for (const x of items) perSize.set(x.i + x.size, [x.i, x.size, (perSize.get(x.i + x.size) || [0, 0, 0])[2] + x.qty]);
+    for (const [, , q] of perSize.values()) if (q > 10) return res.status(400).json({ error: 'You can order up to 10 of one size at a time.' });
     await sql.transaction([
       ...[...perSize.values()].map(([i, s, q]) => sql`UPDATE stock SET qty = qty - ${q} WHERE product_id = ${i} AND size = ${s}`),
       sql`INSERT INTO orders (number, family_name, given_name, email, address, subtotal, shipping, total) VALUES (${number}, ${family}, ${given}, ${email}, ${address}, ${subtotal}, ${shipping}, ${subtotal + shipping})`,

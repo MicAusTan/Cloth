@@ -55,86 +55,171 @@ const out=(i,s)=>stock.includes(i+s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const still=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
 let cart=[];try{cart=JSON.parse(localStorage.getItem("manpuku2"))||[]}catch(e){}
-function add(i,color,size){if(out(i,size))return;const x=cart.find(x=>x.i==i&&x.color==color&&x.size==size);x?x.qty=(x.qty||1)+1:cart.push({i,color,size,qty:1});save()}
+let cap={},placedView=false,luckyOpen=false,luckyRefresh=null;
+const capOf=(i,s)=>Math.min(10,cap[i+s]??10);
+const held=(i,s)=>cart.filter(x=>x.i==i&&x.size==s).reduce((a,x)=>a+(x.qty||1),0);
+const toastEl=document.createElement("p");toastEl.className="toast";toastEl.setAttribute("role","status");
+let toastT;const toast=(m,act)=>{toastEl.textContent=m;if(act){const b=document.createElement("button");b.textContent=act.label;b.onclick=()=>{toastEl.classList.remove("show");act.fn()};toastEl.append(b)}toastEl.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove("show"),act?7000:3400)};
+const limitMsg=(i,s)=>{const c=capOf(i,s),h=held(i,s);return c<10?(c?`Only ${c} left in size ${s}${h?`, and ${h==1?"1 is":h+" are"} already in your cart`:""}.`:`Size ${s} just sold out.`):"You can order up to 10 of one size at a time."};
+function add(i,color,size){
+ if(held(i,size)>=capOf(i,size)){toast(limitMsg(i,size));return false}
+ const x=cart.find(x=>x.i==i&&x.color==color&&x.size==size);x?x.qty=(x.qty||1)+1:cart.push({i,color,size,qty:1});save();return true}
 function save(){try{localStorage.setItem("manpuku2",JSON.stringify(cart))}catch(e){}$("#count").textContent=cart.reduce((s,x)=>s+(x.qty||1),0)}
+// after fresh stock numbers arrive: trim anything the shelf can't cover
+function fitCart(){const seen={};let changed=false;
+ cart=cart.filter(x=>{const k=x.i+x.size,c=capOf(x.i,x.size);if(!c)return true;const q=x.qty||1,take=Math.min(q,c-(seen[k]||0));if(take<q)changed=true;if(take<=0)return false;x.qty=take;seen[k]=(seen[k]||0)+take;return true});
+ if(changed){save();toast("We adjusted your cart to what’s in stock.")}}
+function setSize(n,s){const x=cart[n];if(!x)return;const old=x.size;x.size=s;const room=capOf(x.i,s)-(held(x.i,s)-(x.qty||1));
+ if(room<=0){x.size=old;toast(limitMsg(x.i,s))}else if(room<(x.qty||1)){x.qty=room;toast(`Only ${room} left in size ${s}.`)}save();draw()}
+function stepQty(n,d){const x=cart[n];if(d>0&&held(x.i,x.size)>=capOf(x.i,x.size)){toast(limitMsg(x.i,x.size));return}x.qty=Math.max(1,(x.qty||1)+d);save();draw()}
 const row=(p)=>`<div class="row"><span>${p.n}</span><span>$${p.p}</span></div>`;
 const card=(p,i)=>`<a href="/product?id=${i}">${pic(p)}${row(p)}</a>`;
 const cdVars=p=>`--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}`;
 
+/* ---------- a proper confirm box (used instead of the browser's confirm()) ---------- */
+const dlg=document.createElement("dialog");dlg.className="confirm";dlg.setAttribute("aria-labelledby","dlgt");
+dlg.addEventListener("click",e=>{if(e.target===dlg)dlg.close("no")});
+function ask({title,text,yes="Confirm",check}){return new Promise(res=>{
+ dlg.innerHTML=`<form method="dialog"><h2 id="dlgt">${title}</h2><p>${text}</p>${check?`<label class="chk"><input type="checkbox" id="dlgchk" checked><span>${check}</span></label>`:""}<div class="dlgact"><button value="no" class="ghostbtn">Cancel</button><button value="yes" class="danger">${yes}</button></div></form>`;
+ dlg.returnValue="";dlg.onclose=()=>res({ok:dlg.returnValue==="yes",check:!!(dlg.querySelector("#dlgchk")||{}).checked});
+ dlg.showModal();dlg.querySelector(".ghostbtn").focus()})}
+
 /* ---------- music: one player that outlives page changes ---------- */
-const AU=new Audio();AU.preload="none";let cur=null,level=40;
-try{const v=localStorage.getItem("volume");if(v!==null)level=+v}catch(e){}
+const AU=new Audio();AU.preload="none";
+const CDS=P.map((p,i)=>p.cd?i:-1).filter(i=>i>=0);
+let cur=null,vols={},pos={},durs={},seek=0;
+try{vols=JSON.parse(localStorage.getItem("volumes"))||{}}catch(e){}
+const lvl=i=>vols[i]??40;
 // squared so the low end of the slider has room
-const setVolume=v=>{level=v;AU.volume=(v/100)**2;try{localStorage.setItem("volume",v)}catch(e){}$$(".vol input").forEach(i=>i.value=v)};
-setVolume(level);
+const applyVol=()=>{AU.volume=(lvl(cur===null?CDS[0]:cur)/100)**2};
+const setVol=(i,v)=>{vols[i]=v;try{localStorage.setItem("volumes",JSON.stringify(vols))}catch(e){}if(i===cur)applyVol();$$(".vol").forEach(b=>{if(+b.dataset.for===i)b.querySelector("input").value=v})};
+applyVol();
 // iOS ignores volume set from a page, so no slider there
 const canVolume=(()=>{const a=new Audio();a.volume=.5;return a.volume===.5})()&&!/iP(hone|ad|od)/.test(navigator.userAgent);
-const volHTML=()=>canVolume?`<label class="vol"><span>Vol</span><input type="range" min="0" max="100" value="${level}" aria-label="Volume"></label>`:"";
+const volHTML=i=>canVolume?`<label class="vol" data-for="${i}"><span>Vol</span><input type="range" min="0" max="100" value="${lvl(i)}" aria-label="Volume"></label>`:"";
 const fmt=s=>isFinite(s)?Math.floor(s/60)+":"+String(Math.floor(s%60)).padStart(2,"0"):"0:00";
-function play(i){if(cur===i){AU.paused?AU.play():AU.pause();return}cur=i;AU.src=P[i].cd.track+".mp3";AU.play().catch(()=>{})}
+const ICON={prev:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" fill="currentColor"/></svg>',next:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" fill="currentColor"/></svg>'};
+const skipBtns=(i)=>[`<button class="skipbtn" data-skip="-1"${i===undefined?"":` data-from="${i}"`} aria-label="Previous track">${ICON.prev}</button>`,`<button class="skipbtn" data-skip="1"${i===undefined?"":` data-from="${i}"`} aria-label="Next track">${ICON.next}</button>`];
+function play(i,keep){
+ if(cur===i){if(keep)AU.play().catch(()=>{});else AU.paused?AU.play():AU.pause();return}
+ if(cur!==null){pos[cur]=AU.currentTime;durs[cur]=AU.duration||durs[cur]}
+ cur=i;seek=pos[i]||0;AU.src=P[i].cd.track+".mp3";applyVol();AU.play().catch(()=>{});sync()}
+function stepTrack(from,dir){
+ if(dir<0&&from===cur&&AU.currentTime>3){AU.currentTime=0;return}
+ const k=CDS.indexOf(from);if(k<0)return;play(CDS[(k+dir+CDS.length)%CDS.length],true)}
 const bar=document.createElement("aside");bar.className="player-bar";bar.hidden=true;bar.setAttribute("aria-label","Music player");
-bar.innerHTML=`<span class="cdbig"></span><div class="now"><b></b><small></small></div><button class="pp" data-label="Play">Play</button>${volHTML()}<button class="stop" aria-label="Stop and close player">✕</button>`;
+bar.innerHTML=`<span class="cdbig"></span><div class="now"><b></b><small></small></div><div class="ctl">${skipBtns()[0]}<button class="pp" data-label="Play">Play</button>${skipBtns()[1]}</div>${volHTML(CDS[0])}<button class="stop" aria-label="Stop and close player">✕</button>`;
 function sync(){
  bar.hidden=cur===null||!!$("#albums");document.body.classList.toggle("playing",!bar.hidden);
- if(cur!==null){const p=P[cur];bar.querySelector(".cdbig").style.cssText=cdVars(p);bar.querySelector("b").textContent=p.cd.name;bar.querySelector("small").textContent=p.cd.title;bar.querySelector(".pp").dataset.pp=cur}
+ if(cur!==null){const p=P[cur];bar.querySelector(".cdbig").style.cssText=cdVars(p);bar.querySelector("b").textContent=p.cd.name;bar.querySelector("small").textContent=p.cd.title;bar.querySelector(".pp").dataset.pp=cur;
+  const v=bar.querySelector(".vol");if(v){v.dataset.for=cur;v.querySelector("input").value=lvl(cur)}}
  $$("[data-pp]").forEach(b=>{const on=+b.dataset.pp===cur&&!AU.paused;b.textContent=on?"Pause":b.dataset.label;b.setAttribute("aria-pressed",on);
   const box=b.closest(".cdcard,#product,.player-bar"),d=box&&box.querySelector(".disc,.cdbig");if(d)d.classList.toggle("spin",on)});
  progress();
 }
-function progress(){$$(".cdcard").forEach(c=>{const mine=+c.querySelector(".pp").dataset.pp===cur;c.querySelector(".seek").value=mine?AU.currentTime/(AU.duration||1)*1000:0;c.querySelector(".time").textContent=mine?fmt(AU.currentTime)+" / "+fmt(AU.duration):"0:00"})}
-AU.onplay=AU.onpause=AU.onended=sync;AU.ontimeupdate=progress;
+// every card shows where its own track is, playing or not
+function progress(){$$(".cdcard").forEach(c=>{const i=+c.querySelector(".pp").dataset.pp,mine=i===cur,t=mine?AU.currentTime:pos[i]||0,d=mine?AU.duration:durs[i];
+ c.querySelector(".seek").value=d?t/d*1000:0;c.querySelector(".time").textContent=fmt(t)+(d?" / "+fmt(d):"")})}
+AU.onloadedmetadata=()=>{durs[cur]=AU.duration;if(seek){AU.currentTime=seek;seek=0}progress()};
+AU.onplay=AU.onpause=sync;AU.ontimeupdate=progress;
+AU.onended=()=>{pos[cur]=0;CDS.length>1?stepTrack(cur,1):sync()};
 
-/* ---------- empty cart: the capsule ring ---------- */
-const emptyHTML=()=>`<div class="empty"><h2>Nothing in your cart yet</h2><p><a class="btn" href="/shop">Browse all shirts</a></p></div>
-<section class="gacha" aria-labelledby="gh"><h2 id="gh">You might like</h2>
-<div class="stage"><div class="ring">${P.map((p,i)=>`<a href="/product?id=${i}" style="--i:${i}" draggable="false" aria-label="${p.n}, $${p.p}">${art(p)}</a>`).join("")}</div></div>
-<p class="pickname" aria-live="polite"></p>
-<div class="turns"><button data-turn="-1" aria-label="Previous">←</button><button class="spinit"><i aria-hidden="true"></i>Spin</button><button data-turn="1" aria-label="Next">→</button></div></section>`;
-function gacha(){
- const g=$(".gacha");if(!g)return;const ring=g.querySelector(".ring"),items=[...ring.children],N=items.length,name=g.querySelector(".pickname");let k=0,timer,x0=null,dragged=false;
- const go=(n,long)=>{k=n;const front=((k%N)+N)%N,wait=still()?0:long?2600:450;
-  ring.style.transitionDuration=wait+"ms";ring.style.setProperty("--k",k);clearTimeout(timer);
-  items.forEach((a,i)=>{a.classList.toggle("front",i==front&&!long);a.tabIndex=i==front?0:-1});
-  const land=()=>{items[front].classList.add("front");name.innerHTML=`<a href="/product?id=${front}">${P[front].n} · $${P[front].p}</a>`};
-  if(long){name.textContent="…";timer=setTimeout(land,wait)}else land()};
- go(0);
- g.querySelectorAll("[data-turn]").forEach(b=>b.onclick=()=>go(k+ +b.dataset.turn));
- g.querySelector(".spinit").onclick=()=>go(k+N*2+1+Math.random()*(N-1)|0,true);
- // a side item turns to the front first; the front one opens
- ring.onclick=e=>{const a=e.target.closest("a");if(!a)return;const i=items.indexOf(a),front=((k%N)+N)%N;if(dragged||i!=front){e.preventDefault();e.stopPropagation();if(!dragged){let d=i-front;if(d>N/2)d-=N;if(d<-N/2)d+=N;go(k+d)}}};
- const stage=g.querySelector(".stage");
- stage.onpointerdown=e=>{x0=e.clientX;dragged=false};
- stage.onpointerup=stage.onpointercancel=e=>{if(x0===null)return;const d=e.clientX-x0;x0=null;if(Math.abs(d)>30){dragged=true;go(k-Math.sign(d)*Math.max(1,Math.round(Math.abs(d)/90)))}};
+/* ---------- picks reel: a flat strip that scrolls past, with a spin ---------- */
+function syncLucky(){
+ const root=$("#lucky");if(!root)return;
+ const want=!cart.length||luckyOpen;
+ if(want){if(root.dataset.mode!=="open")buildLucky(root);root.querySelector(".luckyhide").hidden=!cart.length}
+ else if(root.dataset.mode!=="closed"){root.dataset.mode="closed";luckyRefresh=null;root.innerHTML='<button class="luckybtn" data-lucky="open"><i aria-hidden="true"></i>Feeling lucky? Spin for a pick</button>'}
+}
+function buildLucky(root){
+ root.dataset.mode="open";
+ root.innerHTML=`<div class="luckyhead"><h2 id="lh">You might like</h2><button class="luckyhide" data-lucky="close" hidden>Hide</button></div><div class="reel" role="region" aria-label="Product reel"><div class="reel-mark" aria-hidden="true"></div></div><div class="luckypick" aria-live="polite"></div><div class="turns"><button data-nudge="-1" aria-label="Previous">←</button><button class="spinit"><i aria-hidden="true"></i>Spin</button><button data-nudge="1" aria-label="Next">→</button></div>`;
+ const N=P.length,view=root.querySelector(".reel"),panel=root.querySelector(".luckypick");
+ let S=0,M=0,slots=[],pos=0,mode="idle",anim=null,hover=false,drag=null,last=0,running=false,quiet=false,landed=0;
+ const idxOf=a=>((a%N)+N)%N;
+ const measure=()=>{const w=view.clientWidth||600;S=w<520?124:158;view.style.setProperty("--S",S+"px");M=Math.ceil(w/S)+3;if(M%2==0)M++;
+  while(slots.length<M){const d=document.createElement("div");d.className="rc";d.setAttribute("aria-hidden","true");view.append(d);slots.push(d)}
+  while(slots.length>M)slots.pop().remove()};
+ const layout=()=>{const w=view.clientWidth,lo=Math.floor(pos-M/2),mid=Math.round(pos);
+  slots.forEach((el,j)=>{const a=lo+(((j-lo)%M)+M)%M,idx=idxOf(a);
+   if(el.dataset.i!=idx){el.dataset.i=idx;el.innerHTML=`<div class="rcc">${art(P[idx])}<span>${P[idx].n}</span></div>`}
+   el.dataset.a=a;el.style.transform=`translate3d(${w/2-S/2+(a-pos)*S}px,0,0)`;el.classList.toggle("on",a===mid&&mode==="landed")})};
+ const showPick=idx=>{const keep=(panel.querySelector("select")||{}).value,p=P[idx],ok=s=>capOf(idx,s)>0,pre=keep&&ok(keep)?keep:(ok("M")?"M":SIZES.find(ok)||"M");
+  panel.dataset.i=idx;
+  panel.innerHTML=`<p class="pname"><b>${p.n}</b><span>$${p.p}</span></p><div class="pactions"><select aria-label="Size">${SIZES.map(s=>`<option value="${s}"${s==pre?" selected":""}${ok(s)?"":" disabled"}>${s}${ok(s)?"":" · sold out"}</option>`).join("")}</select><button class="luckyadd"${SIZES.some(ok)?"":" disabled"}>Add to cart</button><a class="btn ghost" href="/product?id=${idx}">View</a></div>`};
+ const prompt=()=>{panel.dataset.i="";panel.innerHTML='<p class="muted">Press Spin, or tap a shirt.</p>'};
+ const tick=t=>{if(!view.isConnected){running=false;return}
+  const dt=Math.min(.05,(t-last)/1000||0);last=t;let active=false;
+  if(anim){const k=Math.min(1,(t-anim.t0)/anim.d);pos=anim.from+(anim.to-anim.from)*anim.ease(k);active=true;if(k>=1){const fin=anim.done;anim=null;fin&&fin()}}
+  else if(mode==="idle"&&!hover&&!drag&&!quiet){pos-=dt*.45;active=true}
+  layout();if(active)requestAnimationFrame(tick);else running=false};
+ const run=()=>{if(running)return;running=true;last=performance.now();requestAnimationFrame(tick)};
+ const land=()=>{pos=Math.round(pos);mode="landed";landed=idxOf(pos);showPick(landed);layout()};
+ const go=(to,d,done,ease=k=>1-(1-k)**3)=>{anim={from:pos,to,d:quiet?1:d,t0:performance.now(),ease,done};mode=mode==="idle"?"moving":mode;run()};
+ quiet=still();
+ root.querySelector(".spinit").onclick=()=>{if(mode==="spin")return;mode="spin";panel.innerHTML='<p class="muted">…</p>';
+  go(Math.round(pos)-(N*2+1+Math.floor(Math.random()*N)),3400,land,k=>1-(1-k)**4)};
+ root.querySelectorAll("[data-nudge]").forEach(b=>b.onclick=()=>{if(mode==="spin")return;mode="moving";go(Math.round(pos)+ +b.dataset.nudge,380,land)});
+ view.onclick=e=>{if(view._dragged){view._dragged=false;return}const el=e.target.closest(".rc");if(!el||mode==="spin")return;mode="moving";go(+el.dataset.a,380,land)};
+ view.onpointerdown=e=>{if(mode==="spin")return;drag={x:e.clientX,p:pos,moved:false};anim=null};
+ view.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;if(!drag.moved&&Math.abs(dx)>5){drag.moved=true;mode="drag";view.setPointerCapture(e.pointerId)}if(drag.moved){pos=drag.p-dx/S;layout()}};
+ view.onpointerup=view.onpointercancel=()=>{if(!drag)return;const m=drag.moved;drag=null;if(m){view._dragged=true;mode="moving";go(Math.round(pos),300,land)}};
+ view.onmouseenter=()=>hover=true;view.onmouseleave=()=>{hover=false;if(mode==="idle")run()};
+ panel.onclick=e=>{const b=e.target.closest(".luckyadd");if(!b)return;const i=+panel.dataset.i,s=panel.querySelector("select").value;
+  if(add(i,P[i].c[0],s)){luckyOpen=true;b.textContent="Added ✓";setTimeout(()=>{b.textContent="Add to cart"},1100);draw()}};
+ luckyRefresh=()=>{if(view.isConnected&&mode==="landed")showPick(landed)};
+ new ResizeObserver(()=>{measure();layout()}).observe(view);
+ measure();layout();prompt();run();
 }
 
 /* ---------- cart ---------- */
 function draw(){
+ if(placedView)return;
  const empty=!cart.length;
  $(".cartgrid").classList.toggle("solo",empty);
- $("#items").innerHTML=empty?emptyHTML():cart.map((x,n)=>{const p=P[x.i];return `<div class="line"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${SIZES.map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div></div><span class="qty"><button data-step="-1" data-at="${n}" aria-label="One less">−</button>${x.qty||1}<button data-step="1" data-at="${n}" aria-label="One more">+</button></span><span>$${p.p*(x.qty||1)}</span><button data-n="${n}">Remove</button></div>`}).join("");
- $("#summary").hidden=empty;if(empty)gacha();
+ $("#items").innerHTML=empty?'<div class="empty"><h2>Nothing in your cart yet</h2><p><a class="btn" href="/shop">Browse all shirts</a></p></div>':cart.map((x,n)=>{const p=P[x.i],bad=out(x.i,x.size);return `<div class="line${bad?" bad":""}"><div style="width:80px">${art(p,x.color)}</div><div style="margin-right:auto"><b>${p.n}</b><div class="edit"><select data-size="${n}" aria-label="Size">${SIZES.map(s=>`<option${s==x.size?" selected":""}>${s}</option>`).join("")}</select>${p.c.map((c,k)=>`<button class="swatch" style="background:${c}" data-l="${n}" data-c="${c}" aria-label="Color ${k+1}" aria-pressed="${c==x.color}"></button>`).join("")}</div>${bad?'<small class="note">Sold out in this size. Pick another size or remove it.</small>':""}</div><span class="qty"><button data-step="-1" data-at="${n}" aria-label="One less">−</button>${x.qty||1}<button data-step="1" data-at="${n}" aria-label="One more">+</button></span><span>$${p.p*(x.qty||1)}</span><button data-n="${n}">Remove</button></div>`}).join("");
+ $("#summary").hidden=empty;
  const sum=cart.reduce((s,x)=>s+P[x.i].p*(x.qty||1),0),ship=!sum||sum>=107?0:7;
  $("#sub").textContent="$"+sum;$("#shipcost").textContent=ship?"$"+ship:"Free";$("#total").textContent="$"+(sum+ship);
  $("#bar i").style.width=Math.min(100,sum/107*100)+"%";
  $("#shipnote").textContent=ship?`Add $${107-sum} more for free shipping.`:"You have free shipping.";
+ const btn=$("#summary form button"),bad=cart.some(x=>out(x.i,x.size));if(btn)btn.disabled=bad;
+ if(bad)$("#formerr").textContent="Remove or change the sold-out items to place your order.";else if($("#formerr").textContent.startsWith("Remove or change"))$("#formerr").textContent="";
+ syncLucky();
+}
+function placed(d,snap,v){
+ placedView=true;$("h1").textContent="Order placed";document.title="Order placed | Manpuku";
+ $(".cartgrid").classList.add("solo");$("#summary").hidden=true;$("#lucky").hidden=true;
+ const sum=snap.reduce((s,x)=>s+P[x.i].p*x.qty,0),total=sum+(sum>=107?0:7);
+ $("#items").innerHTML=`<div class="done"><p class="thanks">Thank you, ${esc(v.first)}.</p><div class="ticket"><div><small>Order number</small><b>${esc(d.number)}</b></div><button class="copy" data-copy="${esc(d.number)}">Copy</button></div>
+ <ul class="doneitems">${snap.map(x=>`<li>${art(P[x.i],x.color)}<span>${esc(P[x.i].n)}<small>${x.size} × ${x.qty}</small></span><b>$${P[x.i].p*x.qty}</b></li>`).join("")}</ul>
+ <div class="row total"><span>Total</span><span>$${total}</span></div>
+ <p>Track it any time with this number and <b>${esc(v.email)}</b>. We’ve saved both on this device, so the Track order page will already know them.</p>
+ <p class="doneact"><a class="btn" href="/track">Track this order</a><a class="btn ghost" href="/shop">Keep shopping</a></p></div>`;
+ scrollTo({top:0,behavior:"instant"});
 }
 function cartPage(){
- draw();
- $("#items").onclick=e=>{const n=e.target.dataset.n;if(n){cart.splice(n,1);save();draw()}};
+ placedView=false;draw();
+ $("#items").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.n){cart.splice(b.dataset.n,1);save();draw()}
+  if(b.dataset.copy){navigator.clipboard&&navigator.clipboard.writeText(b.dataset.copy).then(()=>{b.textContent="Copied";setTimeout(()=>b.textContent="Copy",1400)})}};
+ $("#lucky").onclick=e=>{const b=e.target.closest("[data-lucky]");if(!b)return;luckyOpen=b.dataset.lucky==="open";syncLucky();if(luckyOpen)$("#lucky").scrollIntoView({behavior:still()?"auto":"smooth",block:"nearest"})};
  const f=$("#summary form");f.noValidate=true;
  const inputs=[...f.querySelectorAll("input")];
  const check=i=>{const v=i.value.trim(),m=!v?`Add your ${i.placeholder.toLowerCase()} so we can send this.`:i.type=="email"&&!/^\S+@\S+\.\S+$/.test(v)?"Check that email address.":"";
   i.nextElementSibling.textContent=m;i.classList.toggle("bad",!!m);return !m};
  inputs.forEach(i=>{i.insertAdjacentHTML("afterend",'<small class="err" aria-live="polite"></small>');i.oninput=()=>i.classList.contains("bad")&&check(i)});
- f.onsubmit=async e=>{e.preventDefault();const bad=inputs.filter(i=>!check(i));if(bad.length)return bad[0].focus();
-  const btn=f.querySelector("button"),note=$("#shipnote"),was=btn.textContent;btn.disabled=true;btn.textContent="Placing order…";
-  const v=Object.fromEntries(inputs.map(i=>[i.name,i.value.trim()]));
+ f.onsubmit=async e=>{e.preventDefault();const btn=f.querySelector("button");if(btn.classList.contains("busy")||btn.disabled)return;
+  const bad=inputs.filter(i=>!check(i));if(bad.length)return bad[0].focus();
+  const was=btn.textContent;btn.classList.add("busy");btn.textContent="Placing order…";$("#formerr").textContent="";
+  const v=Object.fromEntries(inputs.map(i=>[i.name,i.value.trim()])),snap=cart.map(x=>({...x}));
   try{const r=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({given:v.first,family:v.last,email:v.email,address:v.address,items:cart.map(x=>({i:x.i,size:x.size,color:x.color,qty:x.qty||1}))})}),d=await r.json().catch(()=>({}));
-   if(!r.ok||!d.number)$("#formerr").textContent=d.error||"Something went wrong. Try again.";
-   else{cart=[];save();draw();$("#items").innerHTML=`<div class="empty"><h2>Order placed</h2><p>Your order number is <b>${esc(d.number)}</b>. Keep it, with your email, to track the order.</p><p><a class="btn" href="/track">Track this order</a></p></div>`;f.reset();scrollTo({top:0})}
+   if(!r.ok||!d.number){$("#formerr").textContent=d.error||"Something went wrong. Try again.";if(r.status==409)loadStock()}
+   else{try{localStorage.setItem(LAST,JSON.stringify({no:d.number,email:v.email}))}catch(x){}cart=[];save();placed(d,snap,v);f.reset()}
   }catch(x){$("#formerr").textContent="Can’t reach the store. Try again."}
-  btn.disabled=false;btn.textContent=was};
+  btn.classList.remove("busy");btn.textContent=was};
 }
+const LAST="manpuku-track";
 
 /* ---------- other pages ---------- */
 function productPage(){
@@ -150,7 +235,7 @@ function productPage(){
  measure();
  $("#product").onclick=e=>{const b=e.target.closest("button");if(!b||b.classList.contains("pp"))return;
   if(b.id=="flip"){back=!back;b.textContent=back?"See the front":"See the back";const s=$(".pic svg");if(s){s.outerHTML=art(p,color,back);$(".pic svg").classList.add("turned")}return}
-  if(b.id=="add"){add(n,color,size);b.textContent="Added ✓";setTimeout(()=>b.textContent="Add to cart",900);$("#view").hidden=false;return}
+  if(b.id=="add"){if(add(n,color,size)){b.textContent="Added ✓";setTimeout(()=>b.textContent="Add to cart",900);$("#view").hidden=false}return}
   b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));
   if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.outerHTML=art(p,color,back)}
   measure();$("#add").textContent="Add to cart"};
@@ -168,38 +253,137 @@ function shopPage(){
  filters.onclick=e=>{if(!e.target.dataset.f)return;opts.forEach(b=>b.setAttribute("aria-pressed",b==e.target));apply()};
  const b=location.hash&&opts.find(b=>b.dataset.f==location.hash.slice(1));b?b.click():apply();
 }
+const STEPTEXT=["We have your order and it’s in the queue.","Your pieces are boxed up, CD included if you picked one.","The courier has it and it’s on the way to you.","At your door. Enjoy it."];
 function trackPage(){
- $("#track").onsubmit=async e=>{e.preventDefault();const res=$("#result");
-  try{const r=await fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({no:$("#no").value,email:$("#em").value})});
-   if(r.status==404){res.innerHTML="<p>No order matches that number and email.</p>";return}
-   if(!r.ok)throw 0;const o=await r.json();
-   res.innerHTML=`<h2>${esc(o.number)}</h2><ol class="steps">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}">${s}</li>`).join("")}</ol>`
-  }catch(x){res.innerHTML="<p>Can’t reach the store. Try again.</p>"}};
+ const f=$("#track"),res=$("#result"),err=$("#trackerr"),btn=f.querySelector("button.go"),rem=$("#remember");
+ const inNo=$("#no"),inEm=$("#em");
+ const render=o=>{const when=new Date(o.created_at).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+  res.innerHTML=`<article class="trackcard"><header><div><small>Order</small><h2>${esc(o.number)}</h2></div><span class="badge s${o.status}">${STATUS[o.status]}</span></header><p class="muted">Placed ${when} · $${o.total}</p>
+  <ol class="steps big">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}${n==o.status?" now":""}"><b>${s}</b><span>${STEPTEXT[n]}</span></li>`).join("")}</ol>
+  <ul class="doneitems">${o.items.map(x=>`<li>${art(P[x.i],x.color)}<span>${esc(P[x.i].n)}<small>${esc(x.size)} × ${x.qty}</small></span><b>$${P[x.i].p*x.qty}</b></li>`).join("")}</ul></article>`};
+ const look=async(no,email,fromSaved)=>{if(btn.classList.contains("busy"))return;
+  btn.classList.add("busy");btn.textContent="Tracking…";err.textContent="";res.innerHTML='<div class="loading"><i class="spin" aria-hidden="true"></i><p>Looking for your order…</p></div>';
+  try{const r=await fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({no,email})});
+   if(!f.isConnected)return;
+   if(r.status==404){res.innerHTML="";err.textContent=fromSaved?"We couldn’t find your saved order any more. Check the details and try again.":"No order matches that number and email. Check both and try again.";if(fromSaved){try{localStorage.removeItem(LAST)}catch(e){}rem.hidden=true}}
+   else if(!r.ok)throw 0;
+   else{const o=await r.json();render(o);try{localStorage.setItem(LAST,JSON.stringify({no:o.number,email}))}catch(e){}rem.hidden=false}
+  }catch(x){if(!f.isConnected)return;res.innerHTML="";err.textContent="Can’t reach the store right now. Try again in a moment."}
+  btn.classList.remove("busy");btn.textContent="Track"};
+ let saved=null,draft=null;try{saved=JSON.parse(localStorage.getItem(LAST));draft=JSON.parse(sessionStorage.getItem("manpuku-track-draft"))}catch(e){}
+ if(saved&&saved.no){inNo.value=saved.no;inEm.value=saved.email;look(saved.no,saved.email,true)}else if(draft){inNo.value=draft.no||"";inEm.value=draft.email||""}
+ f.oninput=()=>{try{sessionStorage.setItem("manpuku-track-draft",JSON.stringify({no:inNo.value,email:inEm.value}))}catch(e){}};
+ f.onsubmit=e=>{e.preventDefault();if(!inNo.value.trim()||!inEm.value.trim()){err.textContent="Enter your order number and email.";return}look(inNo.value.trim(),inEm.value.trim())};
+ $("#forget").onclick=()=>{try{localStorage.removeItem(LAST);sessionStorage.removeItem("manpuku-track-draft")}catch(e){}f.reset();res.innerHTML="";err.textContent="";rem.hidden=true;inNo.focus()};
 }
-const J={"Content-Type":"application/json"},put=b=>fetch("/api/staff",{method:"PUT",headers:J,body:JSON.stringify(b)});
-async function staff(){const r=await fetch("/api/staff");
- if(r.status==401){$("#staff").innerHTML='<form id="login"><label class="lab"><span>Staff password</span><input type="password" id="pw" aria-label="Staff password" autocomplete="current-password"></label><button>Sign in</button><small class="err" id="lerr"></small></form>';
-  $("#login").onsubmit=async e=>{e.preventDefault();const l=await fetch("/api/staff",{method:"POST",headers:J,body:JSON.stringify({password:$("#pw").value})});l.ok?staff():$("#lerr").textContent="Wrong password."};return}
- if(!r.ok){$("#staff").innerHTML="<p>The store backend isn't reachable.</p>";return}
- const{orders:o,stock:st}=await r.json(),money=o.reduce((s,x)=>s+x.total,0),q=new Map(st.map(x=>[x.i+x.size,x.qty]));window.__orders=o;
- const inv=P.map((p,i)=>`<div class="line"><b style="margin-right:auto">${p.n}</b>${SIZES.map(s=>`<span class="qty"><small>${s}</small><button data-rs="-1" data-i="${i}" data-s="${s}" aria-label="One less ${s}">−</button><span class="${q.get(i+s)?"":"zero"}">${q.get(i+s)??0}</span><button data-rs="1" data-i="${i}" data-s="${s}" aria-label="One more ${s}">+</button></span>`).join("")}</div>`).join("");
- $("#staff").innerHTML=`<div class="stats"><b>${o.length}<small>Orders</small></b><b>$${money}<small>Sales</small></b><b>${o.filter(x=>x.status<2).length}<small>To ship</small></b><b>${st.filter(x=>!x.qty).length}<small>Sizes sold out</small></b></div>`
- +`<details><summary>Inventory</summary>${inv}</details><h2>Orders</h2><div class="pick"><input type="search" id="find" placeholder="Search orders" aria-label="Search orders"><button id="csv">Export CSV</button><button id="out">Sign out</button></div>`
- +o.map(x=>`<article class="order" data-t="${esc((x.number+x.given_name+" "+x.family_name+x.email).toLowerCase())}"><div class="row"><span>${esc(x.number)} · ${esc(x.given_name)} ${esc(x.family_name)}</span><span>$${x.total}</span></div><p>${x.items.map(t=>`${t.qty}× ${esc(P[t.i].n)}, ${t.size}`).join("<br>")}</p><p>${esc(x.address)} · ${esc(x.email)}</p><div class="pick"><select data-o="${esc(x.number)}" aria-label="Status">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select><button data-rm="${esc(x.number)}">Delete</button></div></article>`).join("")||"<p>No orders yet.</p>"}
-function staffPage(){staff();
- $("#staff").onchange=async e=>{if(e.target.dataset.o){await put({number:e.target.dataset.o,status:+e.target.value});staff()}};
- $("#staff").oninput=e=>{if(e.target.id=="find")document.querySelectorAll(".order").forEach(x=>x.hidden=!x.dataset.t.includes(e.target.value.toLowerCase()))};
- $("#staff").onclick=async e=>{const d=e.target.dataset;
-  if(d.rs){await put({restock:{i:+d.i,size:d.s,delta:+d.rs}});const open=document.querySelector("#staff details").open;await staff();document.querySelector("#staff details").open=open}
-  if(d.rm&&confirm("Delete order "+d.rm+"?")){await put({remove:d.rm});staff()}
-  if(e.target.id=="out"){await fetch("/api/staff",{method:"DELETE"});staff()}
-  if(e.target.id=="csv"){const rows=[["number","name","email","address","total","status","items"],...window.__orders.map(x=>[x.number,x.given_name+" "+x.family_name,x.email,x.address,x.total,STATUS[x.status],x.items.map(t=>t.qty+"x "+P[t.i].n+" "+t.size).join("; ")])];
+const J={"Content-Type":"application/json"};
+const A={page:1,per:10,q:"",status:-1,sort:"new"};
+let expired=false,adminRows=[],findT,lastAll=null,pollT=null,iq="",ilow=false,lastStock=[],focusSel=null;
+const apiURL=(x={})=>"/api/staff?"+new URLSearchParams({page:A.page,per:A.per,q:A.q,status:A.status,sort:A.sort,...x});
+// every save goes through here: handles an expired session and network failures in one place
+async function put(b){
+ try{const r=await fetch("/api/staff",{method:"PUT",headers:J,body:JSON.stringify(b)});
+  if(r.status==401){expired=true;const root=$("#staff");if(root)login(root,"Your session expired. Sign in again.");return false}
+  if(!r.ok)throw 0;return true}
+ catch(e){toast("Couldn’t save that. Check your connection and try again.");return false}}
+function pageList(c,n){const s=new Set([1,n,c,c-1,c+1]);if(c<=3){s.add(2);s.add(3)}if(c>=n-2){s.add(n-1);s.add(n-2)}const a=[...s].filter(x=>x>=1&&x<=n).sort((p,q)=>p-q),o=[];a.forEach((x,k)=>{if(k&&x-a[k-1]>1)o.push("…");o.push(x)});return o}
+function pagerHTML(page,pages,total,per){const from=total?(page-1)*per+1:0,to=Math.min(total,page*per);
+ return `<div class="pager"><p class="range">${total?`Showing ${from}–${to} of ${total}`:"No orders"}</p>${pages>1?`<nav aria-label="Order pages"><button data-pg="${page-1}"${page<2?" disabled":""} aria-label="Previous page">←</button>${pageList(page,pages).map(x=>x==="…"?'<span class="gap" aria-hidden="true">…</span>':`<button data-pg="${x}"${x==page?' aria-current="page"':""} aria-label="Page ${x}">${x}</button>`).join("")}<button data-pg="${page+1}"${page>=pages?" disabled":""} aria-label="Next page">→</button></nav>`:"<span></span>"}<label class="per"><span>Per page</span><select id="per" aria-label="Orders per page">${[10,25,50].map(n=>`<option${n==per?" selected":""}>${n}</option>`).join("")}</select></label></div>`}
+const ago=d=>{const m=Math.round((Date.now()-new Date(d))/60000);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":Math.round(m/1440)+" d ago"};
+const NEXT=["Mark as packed","Mark as shipped","Mark as delivered"];
+const orderCard=x=>`<article class="order s${x.status}"><header><div class="ohead"><b class="ono">${esc(x.number)}</b><button class="copybtn" data-copy="${esc(x.number)}" aria-label="Copy order number ${esc(x.number)}">Copy</button><span class="badge s${x.status}">${STATUS[x.status]}</span></div><span class="amt">$${x.total}</span></header>
+<div class="ocols"><div class="who"><b>${esc(x.given_name)} ${esc(x.family_name)}</b><a href="mailto:${esc(x.email)}">${esc(x.email)}</a><p>${esc(x.address)}</p><button class="copybtn" data-copy="${esc(x.address)}">Copy address</button></div>
+<ul class="oitems">${x.items.map(t=>`<li>${art(P[t.i],t.color)}<span>${esc(P[t.i].n)}<small>${esc(t.size)} × ${t.qty}</small></span></li>`).join("")}</ul></div>
+<div class="ofoot"><small title="${esc(new Date(x.created_at).toLocaleString())}">${ago(x.created_at)} · ${new Date(x.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</small><div class="oact"><select data-o="${esc(x.number)}" data-was="${x.status}" aria-label="Status of ${esc(x.number)}">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select>${x.status<3?`<button class="next" data-adv="${esc(x.number)}" data-to="${x.status+1}">${NEXT[x.status]} →</button>`:""}<button data-rm="${esc(x.number)}" class="dangerline">Delete</button></div></div></article>`;
+function login(root,msg=""){
+ root.innerHTML='<form id="login"><h2>Admin sign in</h2><label class="lab"><span>Password</span><input type="password" id="pw" aria-label="Admin password" autocomplete="current-password"></label><button>Sign in</button><small class="err" id="lerr" role="alert"></small><a href="/">← Back to the store</a></form>';
+ $("#lerr").textContent=msg;lastAll=null;
+ $("#login").onsubmit=async e=>{e.preventDefault();const l=await fetch("/api/staff",{method:"POST",headers:J,body:JSON.stringify({password:$("#pw").value})});
+  if(l.ok)staff();else{const d=await l.json().catch(()=>({}));$("#lerr").textContent=l.status==429?d.error:"Wrong password."}};
+ $("#pw").focus()}
+const SHELL=()=>`<header class="adminbar"><div><b>Manpuku Admin</b><small id="sync"></small></div><div class="abtns"><a class="btn ghost" href="/">View store</a><button id="out">Sign out</button></div></header>
+<div class="fresh" id="fresh" hidden role="status"><span></span><button id="showfresh">Show</button></div>
+<div class="stats" id="stats"></div>
+<details class="panel" id="invd"><summary class="panelhead"><h2>Inventory</h2><span id="isum" class="isum"></span></summary>
+<div class="ictl pad"><input type="search" id="ifind" placeholder="Filter products" aria-label="Filter products"><label class="sw"><input type="checkbox" id="ilow"${ilow?" checked":""}><span>Low or sold out only</span></label></div><div id="inv"></div></details>
+<section class="panel" aria-labelledby="oh"><div class="panelhead"><h2 id="oh">Orders</h2><div class="ictl"><input type="search" id="find" placeholder="Search name, email or order  ( / )" aria-label="Search orders"><select id="sort" aria-label="Sort orders"><option value="new">Newest first</option><option value="old">Oldest first</option></select><button id="csv">Export CSV</button></div></div>
+<div class="tabs" id="tabs"></div><div id="olist" aria-live="polite"><p class="none">Loading orders…</p></div><div id="pg"></div></section>`;
+function paintInv(){
+ const box=$("#inv");if(!box)return;
+ const q=new Map(lastStock.map(x=>[x.i+x.size,x.qty]));
+ const rows=P.map((p,i)=>{const qs=SIZES.map(s=>q.get(i+s)??0);return{p,i,qs,tot:qs.reduce((a,b)=>a+b,0),flag:qs.some(v=>v<=3)}}).filter(r=>r.p.n.toLowerCase().includes(iq)&&(!ilow||r.flag));
+ box.innerHTML=rows.map(r=>`<div class="irow"><div class="iname"><b>${r.p.n}</b><small>${r.tot} in stock</small></div>${SIZES.map((s,k)=>{const v=r.qs[k];return `<div class="icell ${v==0?"out":v<=3?"low":""}"><small>${s}${v==0?" · sold out":v<=3?" · low":""}</small><span class="stepper"><button data-rs="-1" data-i="${r.i}" data-s="${s}" aria-label="One less, ${esc(r.p.n)} ${s}">−</button><input type="number" min="0" max="999" inputmode="numeric" value="${v}" data-set data-i="${r.i}" data-s="${s}" aria-label="${esc(r.p.n)} size ${s} stock"><button data-rs="1" data-i="${r.i}" data-s="${s}" aria-label="One more, ${esc(r.p.n)} ${s}">+</button></span></div>`}).join("")}</div>`).join("")||'<p class="none pad">No products match.</p>';
+ if(focusSel){const el=$(focusSel);if(el)el.focus();focusSel=null}
+}
+async function staff(){
+ const root=$("#staff");if(!root)return;let r;
+ try{r=await fetch(apiURL())}catch(e){root.innerHTML="<p>Can’t reach the store right now.</p>";return}
+ if(!root.isConnected)return;
+ if(r.status==401){login(root,expired?"Your session expired. Sign in again.":"");expired=false;return}
+ if(!r.ok){root.innerHTML="<p>The store backend isn't reachable.</p>";return}
+ if(!$("#olist"))root.innerHTML=SHELL();
+ const d=await r.json();A.page=d.page;adminRows=d.orders;lastStock=d.stock;lastAll=d.counts.all;
+ const out=d.stock.filter(x=>!x.qty).length,low=d.stock.filter(x=>x.qty>0&&x.qty<=3).length;
+ $("#fresh").hidden=true;$("#sync").textContent="Updated "+new Date().toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+ $("#stats").innerHTML=`<button class="tile" data-tile="all"><small>Orders</small><b>${d.stats.orders}</b></button><div class="tile"><small>Sales</small><b>$${d.stats.sales}</b></div><button class="tile${d.counts[0]?" hot":""}" data-tile="0"><small>To pack</small><b>${d.counts[0]}</b></button><button class="tile${out?" warn":""}" data-tile="stock"><small>Sizes sold out</small><b>${out}</b>${low?`<em>${low} running low</em>`:""}</button>`;
+ $("#isum").textContent=out||low?[out&&`${out} sold out`,low&&`${low} low`].filter(Boolean).join(" · "):"All stocked";
+ paintInv();
+ $("#sort").value=A.sort;
+ $("#tabs").innerHTML=[["All",-1,d.counts.all],...STATUS.map((s,k)=>[s,k,d.counts[k]])].map(([l,k,n])=>`<button data-st="${k}" aria-pressed="${A.status==k}">${l} <small>${n}</small></button>`).join("");
+ $("#olist").removeAttribute("aria-busy");
+ $("#olist").innerHTML=d.orders.map(orderCard).join("")||`<p class="none">${A.q||A.status>=0?"No orders match that.":"No orders yet. They’ll show up here."}</p>`;
+ $("#pg").innerHTML=pagerHTML(d.page,d.pages,d.total,d.per);
+}
+const load=()=>{const o=$("#olist");if(o)o.setAttribute("aria-busy","true");return staff()};
+async function setStatus(no,to,was){
+ if(!await put({number:no,status:to}))return load();
+ toast(`${no} is now ${STATUS[to].toLowerCase()}.`,{label:"Undo",fn:async()=>{if(await put({number:no,status:was}))load()}});load()}
+// check quietly for new orders while the page is open
+async function poll(){
+ if(!$("#staff")){clearInterval(pollT);return}
+ if(document.hidden||!$("#olist")||lastAll===null)return;
+ try{const r=await fetch(apiURL({page:1,per:10,q:"",status:-1}));if(!r.ok)return;const d=await r.json(),n=d.counts.all-lastAll;
+  if(n>0){const f=$("#fresh");f.hidden=false;f.querySelector("span").textContent=`${n} new order${n>1?"s":""} came in.`}}catch(e){}}
+document.addEventListener("keydown",e=>{const f=$("#find");if(!f)return;
+ if(e.key==="/"&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();f.focus()}
+ if(e.key==="Escape"&&document.activeElement===f&&f.value){f.value="";A.q="";A.page=1;load()}});
+function staffPage(){
+ staff();clearInterval(pollT);pollT=setInterval(poll,45000);const root=$("#staff");
+ root.onchange=async e=>{const t=e.target,d=t.dataset;
+  if(d.o){if(+t.value!==+d.was)setStatus(d.o,+t.value,+d.was);return}
+  if(d.set!==undefined){focusSel=`[data-set][data-i="${d.i}"][data-s="${d.s}"]`;if(await put({stock:{i:+d.i,size:d.s,set:t.value}}))toast("Stock updated.");load();return}
+  if(t.id=="per"){A.per=+t.value;A.page=1;load()}
+  if(t.id=="sort"){A.sort=t.value;A.page=1;load()}
+  if(t.id=="ilow"){ilow=t.checked;paintInv()}};
+ root.oninput=e=>{const t=e.target;
+  if(t.id=="find"){clearTimeout(findT);findT=setTimeout(()=>{A.q=t.value.trim();A.page=1;load()},250)}
+  if(t.id=="ifind"){iq=t.value.trim().toLowerCase();paintInv()}};
+ root.onclick=async e=>{const b=e.target.closest("button");if(!b||b.disabled)return;const d=b.dataset;
+  if(d.copy!==undefined){try{await navigator.clipboard.writeText(d.copy);toast("Copied.")}catch(x){toast("Couldn’t copy that.")}return}
+  if(d.pg){A.page=+d.pg;await load();$("#tabs").scrollIntoView({block:"start"});return}
+  if(d.st){A.status=+d.st;A.page=1;load();return}
+  if(d.adv){setStatus(d.adv,+d.to,+d.to-1);return}
+  if(d.rs){focusSel=`[data-rs="${d.rs}"][data-i="${d.i}"][data-s="${d.s}"]`;if(await put({stock:{i:+d.i,size:d.s,delta:+d.rs}}))load();return}
+  if(d.tile){
+   if(d.tile==="all"){A.status=-1;A.q="";$("#find").value="";A.page=1;load()}
+   if(d.tile==="0"){A.status=0;A.page=1;load();$("#tabs").scrollIntoView({block:"start"})}
+   if(d.tile==="stock"){const det=$("#invd");det.open=true;ilow=true;iq="";$("#ilow").checked=true;$("#ifind").value="";paintInv();det.scrollIntoView({block:"start"})}
+   return}
+  if(d.rm){const o=adminRows.find(x=>x.number==d.rm);if(!o)return;const n=o.items.reduce((s,t)=>s+t.qty,0);
+   const r=await ask({title:`Delete order ${esc(o.number)}?`,text:`${esc(o.given_name)} ${esc(o.family_name)} · $${o.total} · ${n} item${n==1?"":"s"}. This can’t be undone.`,yes:"Delete order",check:"Put the items back in stock"});
+   if(r.ok&&await put({remove:d.rm,putBack:r.check})){toast(`Order ${o.number} deleted.`);load()}return}
+  if(b.id=="showfresh"){A.status=-1;A.q="";A.sort="new";A.page=1;load();return}
+  if(b.id=="out"){await fetch("/api/staff",{method:"DELETE"});root.innerHTML="";staff();return}
+  if(b.id=="csv"){const r=await fetch(apiURL({export:1}));if(!r.ok)return;const all=(await r.json()).orders;
+   const rows=[["number","placed","name","email","address","total","status","items"],...all.map(x=>[x.number,new Date(x.created_at).toISOString(),x.given_name+" "+x.family_name,x.email,x.address,x.total,STATUS[x.status],x.items.map(t=>t.qty+"x "+P[t.i].n+" "+t.size).join("; ")])];
    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(",")).join("\n")],{type:"text/csv"}));a.download="orders.csv";a.click()}}}
 
+function loadStock(){const mine=gen;return fetch("/api/stock").then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(mine!=gen)return;stock=d.out;lowMap=d.low||{};cap=d.cap||{};applyStock()}).catch(()=>{})}
 function applyStock(){
+ if($("#items")&&!placedView){fitCart();draw()}if(luckyRefresh)luckyRefresh();
  $$(".card").forEach(c=>{const b=c.querySelector(".quick");if(!b||c.querySelector(".sold"))return;const i=+b.dataset.q,free=SIZES.filter(s=>!out(i,s));
   if(!free.length){b.remove();c.insertAdjacentHTML("beforeend",'<span class="sold">Sold out</span>')}
-  else{if(out(i,"M"))b.onclick=()=>add(i,P[i].c[0],free[0]);if(SIZES.some(s=>lowMap[i+s]))c.insertAdjacentHTML("beforeend",'<span class="sold few">Few left</span>')}});
+  else{if(SIZES.some(s=>lowMap[i+s]))c.insertAdjacentHTML("beforeend",'<span class="sold few">Few left</span>')}});
  if($("#add")){const i=+new URLSearchParams(location.search).get("id")||0,btns=$$("#product [data-s]");
   btns.forEach(b=>{if(out(i,b.dataset.s)){b.disabled=true;b.title="Sold out"}});
   const free=btns.filter(b=>!b.disabled);
@@ -211,12 +395,13 @@ const see=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.tar
 const norm=p=>p.replace(/\.html$/,"").replace(/\/index$/,"/")||"/";
 function page(){
  const mine=++gen;
+ document.body.classList.toggle("is-admin",!!$("#staff"));
  if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="/product?id=${i}">${art(p)}</a>`).join("");
  if($("#stack"))$("#stack").innerHTML=[3,1,8,12].map((i,k)=>art(P[i],["#2b2b2b","#8fa68b","#ffffff","#2b2b2b"][k])).join("");
  if($("#tally"))$("#tally").textContent=`${P.length} pieces, ${P.filter(p=>p.cd).length} with a CD`;
  if($("#grid"))$("#grid").innerHTML=P.map(card).join("");
  if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?card(p,i):"").join("");
- if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player"><button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button><input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span>${volHTML()}</div><a class="btn" href="/product?id=${i}">Get the shirt · $${p.p}</a></div></article>`:"").join("");
+ if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player">${skipBtns(i)[0]}<button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button>${skipBtns(i)[1]}<input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span>${volHTML(i)}</div><a class="btn" href="/product?id=${i}">Get the shirt · $${p.p}</a></div></article>`:"").join("");
  if($(".eq"))$(".eq").innerHTML=Array.from({length:64},()=>`<i style="height:${15+Math.random()*85|0}%;animation-duration:${(.35+Math.random()*.8).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"></i>`).join("");
  if($("#product"))productPage();
  $$(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
@@ -224,14 +409,15 @@ function page(){
  if($("#items"))cartPage();
  if($("#track"))trackPage();
  if($("#staff"))staffPage();
- $$(".grid>*,main h2:not(#gh),.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
+ const doc=$("main.doc");if(doc){const hs=[...doc.querySelectorAll("h2")];hs.forEach((h,k)=>h.id="s"+k);doc.querySelector("h1").insertAdjacentHTML("afterend",`<nav class="toc" aria-label="On this page"><b>On this page</b>${hs.map((h,k)=>`<a href="#s${k}">${h.textContent}</a>`).join("")}</nav>`)}
+ $$(".grid>*,main h2:not(#lh),.text p").forEach((el,i)=>{el.classList.add("rise");el.style.transitionDelay=i%4*80+"ms";see.observe(el)});
  $$("body>nav a:not(:first-child)").forEach(l=>norm(location.pathname)==l.getAttribute("href")?l.setAttribute("aria-current","page"):l.removeAttribute("aria-current"));
  sync();
- if($(".card,#add"))fetch("/api/stock").then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(mine!=gen)return;stock=d.out;lowMap=d.low||{};applyStock()}).catch(()=>{});
+ if($(".card,#add,#lucky"))loadStock();
 }
 
 /* ---------- record transition + page swapping (keeps the music going) ---------- */
-const PAGES=[["index","Home"],["shop","Shirts"],["listen","Listen"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"],["staff","Staff"]];
+const PAGES=[["index","Home"],["shop","Shirts"],["listen","Listen"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"]];
 const at=u=>{const f=(new URL(u,location.href).pathname.split("/").pop()||"index").replace(".html","");return Math.max(0,PAGES.findIndex(p=>p[0]==(f=="product"?"shop":f)))};
 const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
 deck.innerHTML='<div class="lp"><i></i><div class="wheel">'+PAGES.map((p,i)=>`<b style="--a:${225+i*36}deg">${p[1]}</b>`).join("")+'</div></div>';
@@ -263,10 +449,11 @@ addEventListener("popstate",e=>{const u=new URL(location.href);if(key(u)!=key(sh
 document.addEventListener("click",e=>{
  const t=e.target,d=t.dataset,pp=t.closest(".pp"),quick=t.closest(".quick"),dd=$(".dd");
  if(pp)play(+pp.dataset.pp);
- if(t.closest(".stop")){AU.pause();cur=null;sync()}
- if(quick){const i=+quick.dataset.q;add(i,P[i].c[0],"M");quick.textContent="✓";setTimeout(()=>quick.textContent="+",1000)}
+ if(t.closest(".stop")){AU.pause();pos[cur]=AU.currentTime;cur=null;sync()}
+ const sk=t.closest("[data-skip]");if(sk)stepTrack(sk.dataset.from!==undefined?+sk.dataset.from:cur,+sk.dataset.skip);
+ if(quick){const i=+quick.dataset.q,s=["M","L","S","XL"].find(s=>held(i,s)<capOf(i,s))||"M";if(add(i,P[i].c[0],s)){quick.textContent="✓";setTimeout(()=>quick.textContent="+",1000);if(s!=="M")toast(`Added in size ${s}, since M is sold out.`)}}
  if(d.l){cart[d.l].color=d.c;save();draw()}
- if(d.step){const x=cart[d.at];x.qty=Math.max(1,(x.qty||1)+ +d.step);save();draw()}
+ if(d.step)stepQty(+d.at,+d.step);
  if(dd){const set=v=>{dd.classList.toggle("open",v);dd.firstChild.setAttribute("aria-expanded",v)};
   if(d.go){$(`[data-f="${d.go}"]`).click();set(false)}else if(t.closest(".dd-top"))set(!dd.classList.contains("open"));else if(!dd.contains(t))set(false)}
  const l=t.closest("a[href]");
@@ -276,12 +463,12 @@ document.addEventListener("click",e=>{
  history.replaceState({y:scrollY},"");go(u,true);
 });
 document.addEventListener("keydown",e=>{const dd=$(".dd");if(e.key=="Escape"&&dd){dd.classList.remove("open");dd.firstChild.setAttribute("aria-expanded",false)}});
-document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size){cart[d.size].size=e.target.value;save()}});
+document.addEventListener("change",e=>{const d=e.target.dataset;if(d.size)setSize(+d.size,e.target.value);});
 document.addEventListener("input",e=>{const t=e.target;
- if(t.closest(".vol"))setVolume(+t.value);
- const c=t.classList.contains("seek")&&t.closest(".cdcard");if(c&&+c.querySelector(".pp").dataset.pp===cur&&AU.duration)AU.currentTime=t.value/1000*AU.duration});
+ const vb=t.closest(".vol");if(vb)setVol(+vb.dataset.for,+t.value);
+ if(t.classList.contains("seek")){const c=t.closest(".cdcard"),k=+c.querySelector(".pp").dataset.pp;if(k===cur&&AU.duration)AU.currentTime=t.value/1000*AU.duration;else if(durs[k]){pos[k]=t.value/1000*durs[k];progress()}}});
 
-document.body.append(bar,deck);
+document.body.append(bar,deck,dlg,toastEl);
 save();
 // cart count bumps when something lands in it
 const count=$("#count");document.body.insertAdjacentHTML("beforeend",'<p class="sr" role="status" id="say"></p>');let last=+count.textContent;new MutationObserver(()=>{const n=+count.textContent;count.classList.remove("bump");if(n>last){void count.offsetWidth;count.classList.add("bump");setTimeout(()=>count.classList.remove("bump"),320);$("#say").textContent=`Added to cart. ${n} ${n==1?"item":"items"} in your cart.`}last=n}).observe(count,{childList:true});
