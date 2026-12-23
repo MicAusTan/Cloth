@@ -220,7 +220,6 @@ input{min-height:44px}
 .cdcard{display:flex;flex-direction:column;align-items:center;gap:14px;border:2px solid var(--green);padding:24px 20px 20px;text-align:center}.cdcard>div{flex:1;display:flex;flex-direction:column;align-self:stretch}
 .cdcard h2{margin:0;font-size:1.4rem}.cdcard p{margin:4px 0 8px}.cdcard>div>.btn{margin-top:auto;justify-content:center;text-align:center}
 .cdbig{width:140px;aspect-ratio:1;border-radius:50%;border:2px solid var(--green);background:radial-gradient(circle,#d5e0d8 0 9%,#111 10% 13%,transparent 14%),conic-gradient(var(--a),var(--b),#fff,var(--a),var(--b),var(--a))}
-.cdbig.spin{animation:turn 2.4s linear infinite}
 .player{margin-bottom:16px}.player .seek{display:block;width:100%;padding:0;min-height:44px;accent-color:var(--green);box-shadow:none;border:0}.player .ctl{justify-content:center;gap:8px;margin-top:8px}.player .pp{min-width:96px}
 .time{display:block;text-align:right;font-size:.85rem;font-variant-numeric:tabular-nums;margin-top:-6px}
 .pp[aria-pressed=true]{background:var(--green);color:#fff}
@@ -419,3 +418,4 @@ details.panel>summary::after{content:"+";font:1.6rem "Dela Gothic One",sans-seri
 .pform{max-width:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:end;border:2px solid var(--green);background:var(--pale);padding:16px;margin-bottom:16px}.pform>div,.pform>p{grid-column:1/-1}.pform .pview{display:flex;flex-wrap:wrap;gap:10px}.pform label{display:grid;gap:4px;font-weight:700}.pform label.chk{display:flex}.pform .chk input{width:auto}.pform fieldset{border:0;display:flex;gap:16px}.pform fieldset span{display:flex;gap:6px;align-items:center}.pform input[type=checkbox]{width:24px;min-height:24px}.pform input[type=color]{width:52px;height:44px;padding:2px}.pform .pview svg{width:160px;height:160px;background:#fff}.perr{color:#a5301b}
 
 .pform fieldset{min-width:0;padding:0;margin:0;flex-wrap:wrap;gap:10px 14px;grid-column:span 2}.pform fieldset legend{font-weight:700}@media(max-width:560px){.pform fieldset{grid-column:auto}}
+.cdbig,.disc{animation:none}

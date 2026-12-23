@@ -146,12 +146,21 @@ function stepTrack(from,dir){
  const k=CDS.indexOf(from);if(k<0)return;play(CDS[(k+dir+CDS.length)%CDS.length],true)}
 const bar=document.createElement("aside");bar.className="player-bar";bar.hidden=true;bar.setAttribute("aria-label","Music player");
 bar.innerHTML=`<span class="cdbig"></span><div class="now"><b></b><small></small></div><div class="ctl">${skipBtns()[0]}<button class="pp" data-label="Play">Play</button>${skipBtns()[1]}</div>${volHTML(CDS[0])}<button class="stop" aria-label="Stop and close player">✕</button>`;
+let turning=false;
+function turnDiscs(){
+ if(turning)return;turning=true;let last=performance.now();
+ const step=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;let moving=false;
+  $$(".cdbig,.disc").forEach(d=>{const goal=d.classList.contains("spin")&&!still()?150:0;let v=d._v||0;v+=(goal-v)*(1-Math.exp(-dt*3));if(!goal&&v<1)v=0;d._v=v;
+   if(v){d._a=((d._a||0)+v*dt)%360;d.style.rotate=d._a+"deg"}if(goal||v)moving=true});
+  if(moving)requestAnimationFrame(step);else turning=false};
+ requestAnimationFrame(step)}
 function sync(){
  bar.hidden=cur===null||!!$("#albums");document.body.classList.toggle("playing",!bar.hidden);
- if(cur!==null){const p=P[cur];bar.querySelector(".cdbig").style.cssText=cdVars(p);bar.querySelector("b").textContent=p.cd.name;bar.querySelector("small").textContent=p.cd.title;bar.querySelector(".pp").dataset.pp=cur;
+ if(cur!==null){const p=P[cur];{const c=bar.querySelector(".cdbig"),r=c.style.rotate;c.style.cssText=cdVars(p);c.style.rotate=r}bar.querySelector("b").textContent=p.cd.name;bar.querySelector("small").textContent=p.cd.title;bar.querySelector(".pp").dataset.pp=cur;
   const v=bar.querySelector(".vol");if(v){v.dataset.for=cur;v.querySelector("input").value=lvl(cur)}}
  $$("[data-pp]").forEach(b=>{const on=+b.dataset.pp===cur&&!AU.paused;b.textContent=on?"Pause":b.dataset.label;b.setAttribute("aria-pressed",on);
   const box=b.closest(".cdcard,#product,.player-bar"),d=box&&box.querySelector(".disc,.cdbig");if(d)d.classList.toggle("spin",on)});
+ turnDiscs();
  progress();
 }
 // every card shows where its own track is, playing or not
@@ -358,10 +367,10 @@ function paintProds(){
 function editProd(id){
  const p=id===null?{n:"",t:"tee",p:37,c:["#1f4d36"],k:""}:P[id];let photo;
  const box=$("#pform"),shapes={tee:"Tee",long:"Long sleeve",crew:"Crew",hoodie:"Hoodie",pants:"Pants",shorts:"Shorts"};
- box.innerHTML=`<form class="pform"><div class="pview"></div><label>Name<input name="name" required maxlength="40" value="${p.n}"></label><label>Price ($)<input name="price" type="number" min="1" max="999" required value="${p.p}"></label><label>Shape<select name="type">${Object.entries(shapes).map(([v,l])=>`<option value="${v}"${v==p.t?" selected":""}>${l}</option>`).join("")}</select></label><label>Back print (up to 2 characters)<input name="print" value="${p.k||""}"></label><fieldset><legend>Colours</legend>${[0,1,2].map(k=>`<span><input type="checkbox" name="use${k}" aria-label="Use colour ${k+1}"${p.c[k]?" checked":""}${k?"":" disabled"}><input type="color" name="c${k}" aria-label="Colour ${k+1}" value="${p.c[k]||"#ffffff"}"></span>`).join("")}</fieldset><label>Photo instead of a drawing (optional)<input type="file" name="file" accept="image/*"></label>${p.img?'<label class="chk"><input type="checkbox" name="nophoto"><span>Remove the current photo</span></label>':""}<p class="perr" role="alert"></p><div><button>Save</button> <button type="button" class="ghostbtn" data-pcancel>Cancel</button></div></form>`;
+ box.innerHTML=`<form class="pform"><div class="pview"></div><label>Name<input name="name" required maxlength="40" value="${p.n}"></label><label>Price ($)<input name="price" type="number" min="1" max="999" required value="${p.p}"></label><label>Shape<select name="type">${Object.entries(shapes).map(([v,l])=>`<option value="${v}"${v==p.t?" selected":""}>${l}</option>`).join("")}</select></label><label>Back print (up to 2 characters)<input name="print" value="${p.k||""}"></label><fieldset><legend>Colours shoppers can choose from</legend>${[0,1,2].map(k=>`<span><input type="checkbox" name="use${k}" aria-label="Use colour ${k+1}"${p.c[k]?" checked":""}${k?"":" disabled"}><input type="color" name="c${k}" aria-label="Colour ${k+1}" value="${p.c[k]||"#ffffff"}"></span>`).join("")}</fieldset><label>Photo instead of a drawing (optional)<input type="file" name="file" accept="image/*"></label>${p.img?'<label class="chk"><input type="checkbox" name="nophoto"><span>Remove the current photo</span></label>':""}<p class="perr" role="alert"></p><div><button>Save</button> <button type="button" class="ghostbtn" data-pcancel>Cancel</button></div></form>`;
  const f=box.firstChild,v=n=>f.elements[n].value,colors=()=>[0,1,2].filter(k=>f.elements["use"+k].checked).map(k=>v("c"+k));
- const preview=()=>{f.querySelector(".pview").innerHTML=(q=>art(q)+(q.img?"":art(q,q.c[0],true)))({...p,n:esc(v("name")||"New"),t:v("type"),c:colors(),k:esc(v("print")),img:photo||(f.elements.nophoto&&f.elements.nophoto.checked?"":p.img)})};
- f.oninput=preview;preview();
+ const preview=()=>{f.querySelector(".pview").innerHTML=(q=>q.img?art(q):q.c.map(c=>art(q,c)).join("")+art(q,q.c[0],true))({...p,n:esc(v("name")||"New"),t:v("type"),c:colors(),k:esc(v("print")),img:photo||(f.elements.nophoto&&f.elements.nophoto.checked?"":p.img)})};
+ f.oninput=e=>{const m=/^c([12])$/.exec(e.target.name);if(m)f.elements["use"+m[1]].checked=true;preview()};preview();
  f.elements.file.onchange=async e=>{e.stopPropagation();const file=e.target.files[0];if(!file)return;
   try{const bmp=await createImageBitmap(file),side=Math.min(bmp.width,bmp.height),cv=document.createElement("canvas");cv.width=cv.height=600;const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,600,600);g.drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,600,600);photo=cv.toDataURL("image/jpeg",.8);preview()}catch(x){f.querySelector(".perr").textContent="That file isn’t a picture this browser can read."}};
  f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();
@@ -472,7 +481,7 @@ function page(){
  if($("#tally"))$("#tally").textContent=`${LIVE().length} pieces, ${CDS.length} with a CD`;
  if($("#grid"))$("#grid").innerHTML=P.map(card).join("");
  if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?card(p,i):"").join("");
- if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd&&!p.gone?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player"><input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span><div class="ctl">${skipBtns(i)[0]}<button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button>${skipBtns(i)[1]}${volHTML(i)}</div></div><a class="btn" href="/product?id=${i}">Get it · $${p.p}</a></div></article>`:"").join("");
+ if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd&&!p.gone?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>${p.cd.name}</p><div class="player"><input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span><div class="ctl">${skipBtns(i)[0]}<button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button>${skipBtns(i)[1]}${volHTML(i)}</div></div><a class="btn" href="/product?id=${i}">Get it · $${p.p}</a></div></article>`:"").join("");
  if($(".eq"))$(".eq").innerHTML=Array.from({length:64},()=>`<i style="height:${15+Math.random()*85|0}%;animation-duration:${(.35+Math.random()*.8).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"></i>`).join("");
  if($("#product"))productPage();
  $$(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
