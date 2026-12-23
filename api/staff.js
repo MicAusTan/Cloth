@@ -1,4 +1,4 @@
-const { sql, SIZES, makeToken, isStaff, body, crypto } = require('./_lib');
+const { sql, SIZES, makeToken, isStaff, body, crypto, ensureStock } = require('./_lib');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const ipOf = req => String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'unknown').split(',')[0].trim();
 const COOKIE = 'HttpOnly; Secure; SameSite=Strict; Path=/api';
@@ -55,6 +55,7 @@ module.exports = async (req, res) => {
   const counts = { 0: 0, 1: 0, 2: 0, 3: 0 }; byStatus.forEach(r => { counts[r.status] = r.n; });
   counts.all = byStatus.reduce((a, r) => a + r.n, 0);
   const [stats] = await sql`SELECT count(*)::int AS orders, coalesce(sum(total), 0)::int AS sales FROM orders`;
+  await ensureStock();
   const stock = await sql`SELECT product_id AS i, size, qty FROM stock ORDER BY product_id`;
   res.json({ orders, total, page, pages, per, counts, stats, stock });
 };

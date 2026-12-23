@@ -14,6 +14,28 @@ P.push(
 {n:"Feedback Hoodie",t:"hoodie",p:77,c:["#c6f432","#8a8f8a"],k:"残響"},
 {n:"Crosswalk Pants",t:"pants",p:57,c:["#111111","#8a8f8a"],k:""},
 {n:"Platform Cargo",t:"pants",p:67,c:["#4d5b3c","#c8b594"],k:""});
+P.push(
+{n:"Last Train Long Sleeve",t:"long",p:47,c:["#111111","#ece6d8"],k:"終点"},
+{n:"Neon Sign Long Sleeve",t:"long",p:47,c:["#1f4d36","#c6f432"],k:"看板"},
+{n:"Konbini Crew",t:"crew",p:57,c:["#ece6d8","#1f4d36"],k:"深夜"},
+{n:"Rain Delay Crew",t:"crew",p:57,c:["#8a8f8a","#111111"],k:"雨天"},
+{n:"Melon Soda Tee",t:"tee",p:37,c:["#9fd8a4","#ffffff"],k:"炭酸"},
+{n:"Vending Tee",t:"tee",p:37,c:["#d8432f","#ece6d8"],k:"自販"},
+{n:"Karaoke Hoodie",t:"hoodie",p:67,c:["#d9b44a","#111111"],k:"熱唱"},
+{n:"Matsuri Shorts",t:"shorts",p:37,c:["#1f4d36","#d8432f"],k:""},
+{n:"Rooftop Shorts",t:"shorts",p:37,c:["#c8b594","#2b2b2b"],k:""},
+{n:"Night Shift Pants",t:"pants",p:57,c:["#2b2b2b","#4d5b3c"],k:""});
+P.push(
+{n:"Finesse Tee + CD",t:"tee",p:47,c:["#ece6d8","#111111"],k:"",d:["#e4572e","#3a120a"],cd:{title:"Finesse",name:"Finesse",track:"audio/finesse"}},
+{n:"Golden Hoodie + CD",t:"hoodie",p:77,c:["#d9b44a","#111111"],k:"",d:["#ffd23f","#5a3d00"],cd:{title:"Golden",name:"Silence is Golden",track:"audio/silence_is_golden"}},
+{n:"Decide Long Sleeve + CD",t:"long",p:57,c:["#111111","#ffffff"],k:"",d:["#ff4fa3","#2a0a3a"],cd:{title:"Time to Decide",name:"Time to Decide",track:"audio/time_to_decide"}},
+{n:"Lunar Water Pants + CD",t:"pants",p:67,c:["#8a8f8a","#111111"],k:"",d:["#7fe0e8","#06303a"],cd:{title:"Lunar Water",name:"Ordinary Benefits",track:"audio/lunar_water"}},
+{n:"Abyss Crew + CD",t:"crew",p:67,c:["#1f4d36","#111111"],k:"",d:["#c6f432","#0d2418"],cd:{title:"Radiant Abyss",name:"Rain of Conflict",track:"audio/radiant_abyss"}});
+// staff edits from the database (loaded by /api/catalog before this file)
+P.forEach(p=>p.key=p.n);
+for(const r of window.CATALOG||[]){const p=P[r.id]||(P[r.id]={n:"Item",key:"",t:"tee",p:0,c:["#8a8f8a"]});Object.assign(p,r.data,{gone:r.removed,img:r.photo?`/api/catalog?img=${r.id}&v=${r.photo}`:""})}
+const LIVE=()=>P.map((p,i)=>i).filter(i=>!P[i].gone);
+const item=i=>P[i]||{n:"Item",key:"",t:"tee",p:0,c:["#8a8f8a"]};
 const T=(s,y,z=22,x=100,sp=0)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Dela Gothic One,sans-serif" font-size="${z}" letter-spacing="${sp}" stroke="none">${s}</text>`;
 const ring=(r,w=2,y=105)=>`<circle cx="100" cy="${y}" r="${r}" fill="none" stroke-width="${w}"/>`;
 const sh=d=>`<path d="${d}" fill="#000" opacity=".16" stroke="none"/>`, ln=d=>`<path d="${d}" fill="none" opacity=".55" stroke-width="1.2"/>`;
@@ -33,30 +55,42 @@ const BACK={
 const BODY={
 tee:'M72 34L34 52 18 92l26 10 12-22-2 92q46 8 92 0l-2-92 12 22 26-10-16-40-38-18q-28 14-56 0z',
 hoodie:'M74 42L44 56 26 100 16 164l24 6 18-62-2 66q44 7 88 0l-2-66 18 62 24-6-10-64-18-44-30-14q-26 10-52 0z',
-pants:'M62 24h76l6 30 14 122-40 4-18-100-18 100-40-4 14-122z'};
+pants:'M62 24h76l6 30 14 122-40 4-18-100-18 100-40-4 14-122z',
+long:'M72 34L46 46 32 90 18 162l23 5 19-64v71q40 8 80 0v-71l19 64 23-5-14-72-14-44-26-12q-28 14-56 0z',
+crew:'M72 34L44 48 28 92 18 156l25 6 17-58v68q40 7 80 0v-68l17 58 25-6-10-64-16-44-26-14q-28 14-56 0z',
+shorts:'M60 46h80l6 24 12 76-48 6-10-58-10 58-48-6 12-76z'};
+let uid=0;
+const stitch=d=>`<path d="${d}" fill="none" opacity=".45" stroke-width=".9" stroke-dasharray="2.5 2.5"/>`;
 const MARK=(n,y,X)=>({"Okawari Tee":`<path d="M115 ${70+y}h18q-1 9-9 9t-9-9z" fill="${X}"/>`,"Night Bus Tee + CD":`<rect x="115" y="${66+y}" width="18" height="11" rx="3" fill="none"/>`,"Loud Lunch Tee + CD":`<path d="M115 ${76+y}l5-10 4 7 4-9 5 12" fill="none" stroke="${X}" stroke-width="2"/>`,"Shuden Tee":`<path d="M114 ${74+y}h20" stroke="${X}" stroke-width="3"/>`,"Side B Tee":T("B",78+y,13,124)}[n]||"");
 const art=(p,c=p.c[0],back=false)=>{
+ if(p.img)return `<svg viewBox="0 0 200 200" role="img" aria-label="${p.n}"><image href="${p.img}" width="200" height="200" preserveAspectRatio="xMidYMid slice"/></svg>`;
  const n=parseInt(c.slice(1),16),light=(n>>16)*.3+(n>>8&255)*.6+(n&255)*.1>140,ink=light?"#14241b":"#f4f1e8",X=c=="#d8432f"?"#f0c94a":"#e4572e",t=p.t;
- let d=`<path d="${BODY[t]}" fill="${c}" stroke="#0e2015" stroke-width="2"/>`;
- if(t=="tee")d+=sh("M54 80q12 40 0 92l14 3q8-50-14-95zM146 80q-10 30 4 92l-16 3q-12-55 12-95z")+ln("M56 80L60 52M144 80l-4-28M23 87l25 10M177 87l-25 10M55 166q45 8 90 0")+`<path d="M72 34q28 ${back?14:34} 56 0" fill="none" stroke="#000" opacity=".3" stroke-width="6"/>`;
+ const g="g"+ ++uid,bottom=t=="pants"||t=="shorts";
+ let d=`<defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".3" stop-color="#fff" stop-opacity=".16"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".24"/></linearGradient></defs><path d="${BODY[t]}" fill="${c}" stroke="#0e2015" stroke-width="2"/><path d="${BODY[t]}" fill="url(#${g})" stroke="none"/>`;
+ if(t=="long"||t=="crew")d+=sh("M60 100q8 36 0 70l12 3q6-38-12-73zM140 100q-8 36 0 70l-12 3q-6-38 12-73z")+ln("M60 104l4-50M140 104l-4-50M22 148l23 6M178 148l-23 6M61 163q39 7 78 0")+stitch("M61 169q39 7 78 0")+`<path d="M72 34q28 ${back?14:32} 56 0" fill="none" stroke="#000" opacity=".3" stroke-width="6"/>`;
+ if(t=="shorts")d+=sh("M60 62l-8 76 14 2 10-74zM140 62l8 76-14 2-10-74z")+ln("M59 58h82M100 58v34M68 58q0 20-18 24M132 58q0 20 18 24")+stitch("M45 139l45 6M155 139l-45 6")+`<path d="M95 52q-3 14-7 22M105 52q3 14 7 22" fill="none" stroke="${ink}" stroke-width="2"/>`;
+ if(p.key=="Matsuri Shorts"||p.key=="Night Shift Pants")d+=`<path d="${t=="shorts"?"M63 62L52 140M137 62l11 78":"M63 46L52 172M137 46l11 126"}" fill="none" stroke="${ink}" stroke-width="4"/>`;
+ if(t=="tee")d+=stitch("M55 171q45 8 90 0M22 83l26 11M178 83l-26 11")+sh("M54 80q12 40 0 92l14 3q8-50-14-95zM146 80q-10 30 4 92l-16 3q-12-55 12-95z")+ln("M56 80L60 52M144 80l-4-28M23 87l25 10M177 87l-25 10M55 166q45 8 90 0")+`<path d="M72 34q28 ${back?14:34} 56 0" fill="none" stroke="#000" opacity=".3" stroke-width="6"/>`;
  if(t=="hoodie")d+=sh("M58 108l4 66 14 2q-6-40-18-68zM142 108l-4 66-18 2q6-45 22-68z")+ln("M58 108l4-44M142 108l-4-44M17 155l25 7M183 155l-25 7M56 163q44 7 88 0")+(back?`<path d="M74 42q-4 46 26 52q30-6 26-52q-26 10-52 0z" fill="${c}" stroke="#0e2015" stroke-width="2"/>`+sh("M100 52v42q-30-6-26-52z"):`<path d="M74 42q2-30 26-30t26 30q-10 30-26 34q-16-4-26-34z" fill="${c}" stroke="#0e2015" stroke-width="2"/>`+sh("M82 40q4-18 18-18t18 18q-8 20-18 24q-10-4-18-24z")+`<path d="M70 130h60l12 32H58z" fill="#000" fill-opacity=".08" stroke="#0e2015"/><path d="M90 72v34M110 72v34" stroke="${ink}" stroke-width="2.5"/>`);
- if(t=="pants")d+=sh("M62 54l-8 110 16 2 14-110zM138 54l8 110-16 2-14-110z")+ln("M60 36h80M100 36v44M66 36q0 24-20 28M134 36q0 24 20 28M45 166l39 4M155 166l-39 4")+(p.n=="Platform Cargo"?`<path d="M50 96h26l-4 34H46zM150 96h-26l4 34h26z" fill="${c}" stroke="#0e2015"/>`+ln("M49 105h26M151 105h-26"):p.n=="Crosswalk Pants"?[96,110,124,138].map(y=>`<path d="M${62-(y-96)/9} ${y}h18" stroke="${ink}" stroke-width="6"/>`).join(""):"");
- if(t!="pants"){const y=t=="hoodie"?12:0;
-  if(back){const f=BACK[p.n];if(f)d+=`<g fill="${ink}" stroke="${ink}" transform="translate(${t=="hoodie"?"15 30) scale(.85":"0 0"})">${f(X)}</g>`}
-  else d+=`<g fill="${ink}">${p.n=="Static Tee"||p.n=="Signal Tee"?"":MARK(p.n,y,X)+T(p.n.split(" ")[0].toUpperCase(),86+y,7,124)}</g>`}
+ if(t=="pants")d+=sh("M62 54l-8 110 16 2 14-110zM138 54l8 110-16 2-14-110z")+ln("M60 36h80M100 36v44M66 36q0 24-20 28M134 36q0 24 20 28M45 166l39 4M155 166l-39 4")+(p.key=="Platform Cargo"?`<path d="M50 96h26l-4 34H46zM150 96h-26l4 34h26z" fill="${c}" stroke="#0e2015"/>`+ln("M49 105h26M151 105h-26"):p.key=="Crosswalk Pants"?[96,110,124,138].map(y=>`<path d="M${62-(y-96)/9} ${y}h18" stroke="${ink}" stroke-width="6"/>`).join(""):"");
+ if(!bottom){const y=t=="hoodie"?12:0;
+  if(back){const f=BACK[p.key]||p.k&&(X=>`<rect x="70" y="72" width="60" height="70" rx="${p.key.length%2?30:4}" fill="none" stroke="${X}" stroke-width="4"/>`+T(p.k[0],104,28)+T(p.k[1]||"",134,28));if(f)d+=`<g fill="${ink}" stroke="${ink}" transform="translate(${t=="hoodie"?"15 30) scale(.85":"0 0"})">${f(X)}</g>`}
+  else d+=`<g fill="${ink}">${p.key=="Static Tee"||p.key=="Signal Tee"?"":MARK(p.key,y,X)+T(p.n.split(" ")[0].toUpperCase(),86+y,7,124)}</g>`}
+ d=`<ellipse cx="100" cy="${t=="shorts"?158:186}" rx="${bottom?54:62}" ry="6" fill="#0e2015" opacity=".12" stroke="none"/>`+d;
  return `<svg viewBox="0 0 200 200" role="img" aria-label="${p.n}, ${back?"back":"front"}" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`};
-const disc=p=>`<span class="disc" style="--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}"></span>`;
+const disc=p=>`<span class="disc" style="--a:${p.d?p.d[0]:p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.d?p.d[1]:p.f=="nightbus"?"#101338":"#ffd23f"}"></span>`;
 // Photo in images/ (tee.jpg, hoodie.jpg, pants.jpg) replaces the drawing
-const pic=p=>`<div class="pic">${art(p)}<img src="images/${p.n.toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc(p):""}</div>`;
+const pic=p=>`<div class="pic">${art(p)}<img src="images/${(p.key||p.n).toLowerCase().replace(/[^a-z0-9]+/g,"-")}.jpg" alt="${p.n}" hidden onload="this.hidden=false;this.previousElementSibling.remove()">${p.cd?disc(p):""}</div>`;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const SIZES=["S","M","L","XL"],STATUS=["Received","Packed","Shipped","Delivered"];
 let stock=[],lowMap={},gen=0;
-const out=(i,s)=>stock.includes(i+s);
+const out=(i,s)=>!!item(i).gone||stock.includes(i+s);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
 const still=()=>matchMedia("(prefers-reduced-motion:reduce)").matches;
 let cart=[];try{cart=JSON.parse(localStorage.getItem("manpuku2"))||[]}catch(e){}
+cart=cart.filter(x=>P[x.i]);
 let cap={},placedView=false,luckyOpen=false,luckyRefresh=null;
-const capOf=(i,s)=>Math.min(10,cap[i+s]??10);
+const capOf=(i,s)=>item(i).gone?0:Math.min(10,cap[i+s]??10);
 const held=(i,s)=>cart.filter(x=>x.i==i&&x.size==s).reduce((a,x)=>a+(x.qty||1),0);
 const toastEl=document.createElement("p");toastEl.className="toast";toastEl.setAttribute("role","status");
 let toastT;const toast=(m,act)=>{toastEl.textContent=m;if(act){const b=document.createElement("button");b.textContent=act.label;b.onclick=()=>{toastEl.classList.remove("show");act.fn()};toastEl.append(b)}toastEl.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove("show"),act?7000:3400)};
@@ -73,8 +107,8 @@ function setSize(n,s){const x=cart[n];if(!x)return;const old=x.size;x.size=s;con
  if(room<=0){x.size=old;toast(limitMsg(x.i,s))}else if(room<(x.qty||1)){x.qty=room;toast(`Only ${room} left in size ${s}.`)}save();draw()}
 function stepQty(n,d){const x=cart[n];if(d>0&&held(x.i,x.size)>=capOf(x.i,x.size)){toast(limitMsg(x.i,x.size));return}x.qty=Math.max(1,(x.qty||1)+d);save();draw()}
 const row=(p)=>`<div class="row"><span>${p.n}</span><span>$${p.p}</span></div>`;
-const card=(p,i)=>`<a href="/product?id=${i}">${pic(p)}${row(p)}</a>`;
-const cdVars=p=>`--a:${p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.f=="nightbus"?"#101338":"#ffd23f"}`;
+const card=(p,i)=>p.gone?"":`<a href="/product?id=${i}">${pic(p)}${row(p)}</a>`;
+const cdVars=p=>`--a:${p.d?p.d[0]:p.f=="nightbus"?"#5b6cff":"#ff5a36"};--b:${p.d?p.d[1]:p.f=="nightbus"?"#101338":"#ffd23f"}`;
 
 /* ---------- a proper confirm box (used instead of the browser's confirm()) ---------- */
 const dlg=document.createElement("dialog");dlg.className="confirm";dlg.setAttribute("aria-labelledby","dlgt");
@@ -86,7 +120,7 @@ function ask({title,text,yes="Confirm",check}){return new Promise(res=>{
 
 /* ---------- music: one player that outlives page changes ---------- */
 const AU=new Audio();AU.preload="none";
-const CDS=P.map((p,i)=>p.cd?i:-1).filter(i=>i>=0);
+const CDS=LIVE().filter(i=>P[i].cd);
 let cur=null,vols={},pos={},durs={},seek=0;
 try{vols=JSON.parse(localStorage.getItem("volumes"))||{}}catch(e){}
 const lvl=i=>vols[i]??40;
@@ -134,9 +168,9 @@ function syncLucky(){
 function buildLucky(root){
  root.dataset.mode="open";
  root.innerHTML=`<div class="luckyhead"><h2 id="lh">You might like</h2><button class="luckyhide" data-lucky="close" hidden>Hide</button></div><div class="reel" role="region" aria-label="Product reel"><div class="reel-mark" aria-hidden="true"></div></div><div class="luckypick" aria-live="polite"></div><div class="turns"><button data-nudge="-1" aria-label="Previous">←</button><button class="spinit"><i aria-hidden="true"></i>Spin</button><button data-nudge="1" aria-label="Next">→</button></div>`;
- const N=P.length,view=root.querySelector(".reel"),panel=root.querySelector(".luckypick");
- let S=0,M=0,slots=[],pos=0,mode="idle",anim=null,hover=false,drag=null,last=0,running=false,quiet=false,landed=0;
- const idxOf=a=>((a%N)+N)%N;
+ const L=LIVE(),N=L.length,view=root.querySelector(".reel"),panel=root.querySelector(".luckypick");
+ let S=0,M=0,slots=[],pos=0,mode="idle",anim=null,hover=false,drag=null,vel=0,last=0,running=false,quiet=false,landed=0;
+ const idxOf=a=>L[((a%N)+N)%N];
  const measure=()=>{const w=view.clientWidth||600;S=w<520?124:158;view.style.setProperty("--S",S+"px");M=Math.ceil(w/S)+3;if(M%2==0)M++;
   while(slots.length<M){const d=document.createElement("div");d.className="rc";d.setAttribute("aria-hidden","true");view.append(d);slots.push(d)}
   while(slots.length>M)slots.pop().remove()};
@@ -150,8 +184,9 @@ function buildLucky(root){
  const prompt=()=>{panel.dataset.i="";panel.innerHTML='<p class="muted">Press Spin, or tap a shirt.</p>'};
  const tick=t=>{if(!view.isConnected){running=false;return}
   const dt=Math.min(.05,(t-last)/1000||0);last=t;let active=false;
-  if(anim){const k=Math.min(1,(t-anim.t0)/anim.d);pos=anim.from+(anim.to-anim.from)*anim.ease(k);active=true;if(k>=1){const fin=anim.done;anim=null;fin&&fin()}}
-  else if(mode==="idle"&&!hover&&!drag&&!quiet){pos-=dt*.45;active=true}
+  if(anim){vel=0;const k=Math.min(1,(t-anim.t0)/anim.d);pos=anim.from+(anim.to-anim.from)*anim.ease(k);active=true;if(k>=1){const fin=anim.done;anim=null;fin&&fin()}}
+  else if(mode==="idle"){const goal=hover||drag||quiet?0:-.45;vel+=(goal-vel)*(1-Math.exp(-dt*4.5));if(!goal&&Math.abs(vel)<.004)vel=0;pos+=vel*dt;active=!!(goal||vel)}
+  else vel=0;
   layout();if(active)requestAnimationFrame(tick);else running=false};
  const run=()=>{if(running)return;running=true;last=performance.now();requestAnimationFrame(tick)};
  const land=()=>{pos=Math.round(pos);mode="landed";landed=idxOf(pos);showPick(landed);layout()};
@@ -163,7 +198,7 @@ function buildLucky(root){
  view.onclick=e=>{if(view._dragged){view._dragged=false;return}const el=e.target.closest(".rc");if(!el||mode==="spin")return;mode="moving";go(+el.dataset.a,380,land)};
  view.onpointerdown=e=>{if(mode==="spin")return;drag={x:e.clientX,p:pos,moved:false};anim=null};
  view.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x;if(!drag.moved&&Math.abs(dx)>5){drag.moved=true;mode="drag";view.setPointerCapture(e.pointerId)}if(drag.moved){pos=drag.p-dx/S;layout()}};
- view.onpointerup=view.onpointercancel=()=>{if(!drag)return;const m=drag.moved;drag=null;if(m){view._dragged=true;mode="moving";go(Math.round(pos),300,land)}};
+ view.onpointerup=view.onpointercancel=()=>{if(!drag)return;const m=drag.moved;drag=null;if(m){view._dragged=true;mode="moving";go(Math.round(pos),300,land)}else run()};
  view.onmouseenter=()=>hover=true;view.onmouseleave=()=>{hover=false;if(mode==="idle")run()};
  panel.onclick=e=>{const b=e.target.closest(".luckyadd");if(!b)return;const i=+panel.dataset.i,s=panel.querySelector("select").value;
   if(add(i,P[i].c[0],s)){luckyOpen=true;b.textContent="Added ✓";setTimeout(()=>{b.textContent="Add to cart"},1100);draw()}};
@@ -192,7 +227,7 @@ function placed(d,snap,v){
  $(".cartgrid").classList.add("solo");$("#summary").hidden=true;$("#lucky").hidden=true;
  const sum=snap.reduce((s,x)=>s+P[x.i].p*x.qty,0),total=sum+(sum>=107?0:7);
  $("#items").innerHTML=`<div class="done"><p class="thanks">Thank you, ${esc(v.first)}.</p><div class="ticket"><div><small>Order number</small><b>${esc(d.number)}</b></div><button class="copy" data-copy="${esc(d.number)}">Copy</button></div>
- <ul class="doneitems">${snap.map(x=>`<li>${art(P[x.i],x.color)}<span>${esc(P[x.i].n)}<small>${x.size} × ${x.qty}</small></span><b>$${P[x.i].p*x.qty}</b></li>`).join("")}</ul>
+ <ul class="doneitems">${snap.map(x=>`<li>${art(item(x.i),x.color)}<span>${esc(item(x.i).n)}<small>${x.size} × ${x.qty}</small></span><b>$${item(x.i).p*x.qty}</b></li>`).join("")}</ul>
  <div class="row total"><span>Total</span><span>$${total}</span></div>
  <p>Track it any time with this number and <b>${esc(v.email)}</b>. We’ve saved both on this device, so the Track order page will already know them.</p>
  <p class="doneact"><a class="btn" href="/track">Track this order</a><a class="btn ghost" href="/shop">Keep shopping</a></p></div>`;
@@ -223,15 +258,19 @@ const LAST="manpuku-track";
 
 /* ---------- other pages ---------- */
 function productPage(){
- const id=+new URLSearchParams(location.search).get("id")||0,p=P[id]||P[0],n=P.indexOf(p),pants=p.t=="pants";let color=p.c[0],size="M",back=false;
+ const id=+new URLSearchParams(location.search).get("id")||0;
+ if(item(id).gone){$("#product").innerHTML='<div><h1>Gone</h1><p>This piece is no longer in the shop.</p><a class="btn" href="/shop">Back to the shop</a></div>';return}
+ const p=P[id]||P[0],n=P.indexOf(p),pants=p.t=="pants"||p.t=="shorts";let color=p.c[0],size="M",back=false;
  const fit={S:[.84,104,68],M:[.92,112,71],L:[1,120,74],XL:[1.08,128,77]};
  $("#product").innerHTML=`${pic(p)}<div><h1>${p.n}</h1><p class="price">$${p.p}</p>
  <div class="pick">${p.c.map((c,i)=>`<button class="dot" style="background:${c}" data-c="${c}" aria-label="Color ${i+1}" aria-pressed="${!i}"></button>`).join("")}</div>
  <div class="pick">${SIZES.map(s=>`<button data-s="${s}" aria-pressed="${s==size}">${s}</button>`).join("")}</div>
  <div class="actions"><button id="add">Add to cart</button><button id="flip">See the back</button><a id="view" href="/cart" hidden><u>View cart</u></a></div>
- <p id="low" class="ship"></p><p id="fit"></p><details><summary>Size guide</summary><p>S: chest 104, length 68, waist 68<br>M: chest 112, length 71, waist 76<br>L: chest 120, length 74, waist 84<br>XL: chest 128, length 77, waist 92<br>All in cm.</p></details>
+ <p id="low" class="ship"></p><p id="fit"></p><details><summary>Fabric &amp; care</summary><p>${pants?"Midweight cotton twill":p.t=="hoodie"||p.t=="crew"?"Heavyweight cotton fleece":"Heavyweight cotton jersey"}. Wash cold, inside out, and hang to dry. Don’t iron the print.</p></details>
+ <details><summary>Shipping &amp; returns</summary><p>Shipping is $7, free from $107. Return within 30 days, unworn and with any CD still sealed. <a href="/faq"><u>More in the FAQ</u></a></p></details>
+ <details><summary>Size guide</summary><p>S: chest 104, length 68, waist 68<br>M: chest 112, length 71, waist 76<br>L: chest 120, length 74, waist 84<br>XL: chest 128, length 77, waist 92<br>All in cm.</p></details>
  ${p.cd?`<div class="pick"><b>CD: ${p.cd.title}</b><button class="pp" data-pp="${n}" data-label="Listen" aria-pressed="false">Listen</button> <small>${p.cd.name}</small></div>`:""}</div>`;
- const measure=()=>{const[k,w,l]=fit[size];$("#product .pic").style.setProperty("--s",k);$("#fit").textContent=pants?`Waist ${w-36} cm · Length ${l+30} cm`:`Chest ${w} cm · Length ${l} cm`;const left=lowMap[n+size];$("#low").textContent=left?`Only ${left} left in this size.`:""};
+ const measure=()=>{const[k,w,l]=fit[size];$("#product .pic").style.setProperty("--s",k);$("#fit").textContent=pants?`Waist ${w-36} cm · Length ${p.t=="shorts"?l-24:l+30} cm`:`Chest ${w} cm · Length ${l} cm`;const left=lowMap[n+size];$("#low").textContent=left?`Only ${left} left in this size.`:""};
  measure();
  $("#product").onclick=e=>{const b=e.target.closest("button");if(!b||b.classList.contains("pp"))return;
   if(b.id=="flip"){back=!back;b.textContent=back?"See the front":"See the back";const s=$(".pic svg");if(s){s.outerHTML=art(p,color,back);$(".pic svg").classList.add("turned")}return}
@@ -239,16 +278,16 @@ function productPage(){
   b.parentNode.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x==b));
   if(b.dataset.s)size=b.dataset.s;else{color=b.dataset.c;const s=$(".pic svg");if(s)s.outerHTML=art(p,color,back)}
   measure();$("#add").textContent="Add to cart"};
- $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(k=>{const i=(n+k)%P.length;return card(P[i],i)}).join("")+'</div>');
+ $("main").insertAdjacentHTML("beforeend",'<h2>Also in rotation</h2><div class="grid">'+[1,2,3,4].map(k=>{const L=LIVE(),i=L[(L.indexOf(n)+k)%L.length];return card(P[i],i)}).join("")+'</div>');
 }
 function shopPage(){
  const filters=$("#filters"),opts=[...filters.children];
  const box=document.createElement("div");box.className="dd";
  box.innerHTML=`<button class="dd-top" aria-expanded="false"></button><div class="dd-list">${opts.map(b=>`<button data-go="${b.dataset.f}">${b.textContent}</button>`).join("")}</div>`;
  filters.before(box);
- const q=document.createElement("input");q.type="search";q.placeholder="Search shirts, pants, hoodies";q.setAttribute("aria-label","Search");$("#grid").before(q);
+ const q=document.createElement("input");q.type="search";q.placeholder="Search the shop";q.setAttribute("aria-label","Search");$("#grid").before(q);
  const apply=()=>{const on=$("#filters [aria-pressed=true]"),f=on.dataset.f,s=q.value.trim().toLowerCase();
-  [...$("#grid").children].forEach((el,i)=>el.hidden=!((f=="all"||(f=="cd"?P[i].cd:P[i].t==f))&&P[i].n.toLowerCase().includes(s)));box.firstChild.textContent=on.textContent};
+  [...$("#grid").children].forEach(el=>{const i=+el.querySelector("a").href.split("id=")[1];el.hidden=!((f=="all"||(f=="cd"?P[i].cd:P[i].t==f))&&P[i].n.toLowerCase().includes(s))});box.firstChild.textContent=on.textContent};
  q.oninput=apply;
  filters.onclick=e=>{if(!e.target.dataset.f)return;opts.forEach(b=>b.setAttribute("aria-pressed",b==e.target));apply()};
  const b=location.hash&&opts.find(b=>b.dataset.f==location.hash.slice(1));b?b.click():apply();
@@ -260,7 +299,7 @@ function trackPage(){
  const render=o=>{const when=new Date(o.created_at).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
   res.innerHTML=`<article class="trackcard"><header><div><small>Order</small><h2>${esc(o.number)}</h2></div><span class="badge s${o.status}">${STATUS[o.status]}</span></header><p class="muted">Placed ${when} · $${o.total}</p>
   <ol class="steps big">${STATUS.map((s,n)=>`<li class="${n<=o.status?"done":""}${n==o.status?" now":""}"><b>${s}</b><span>${STEPTEXT[n]}</span></li>`).join("")}</ol>
-  <ul class="doneitems">${o.items.map(x=>`<li>${art(P[x.i],x.color)}<span>${esc(P[x.i].n)}<small>${esc(x.size)} × ${x.qty}</small></span><b>$${P[x.i].p*x.qty}</b></li>`).join("")}</ul></article>`};
+  <ul class="doneitems">${o.items.map(x=>`<li>${art(item(x.i),x.color)}<span>${esc(item(x.i).n)}<small>${esc(x.size)} × ${x.qty}</small></span><b>$${(x.price??item(x.i).p)*x.qty}</b></li>`).join("")}</ul></article>`};
  const look=async(no,email,fromSaved)=>{if(btn.classList.contains("busy"))return;
   btn.classList.add("busy");btn.textContent="Tracking…";err.textContent="";res.innerHTML='<div class="loading"><i class="spin" aria-hidden="true"></i><p>Looking for your order…</p></div>';
   try{const r=await fetch("/api/track",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({no,email})});
@@ -293,7 +332,7 @@ const ago=d=>{const m=Math.round((Date.now()-new Date(d))/60000);return m<1?"jus
 const NEXT=["Mark as packed","Mark as shipped","Mark as delivered"];
 const orderCard=x=>`<article class="order s${x.status}"><header><div class="ohead"><b class="ono">${esc(x.number)}</b><button class="copybtn" data-copy="${esc(x.number)}" aria-label="Copy order number ${esc(x.number)}">Copy</button><span class="badge s${x.status}">${STATUS[x.status]}</span></div><span class="amt">$${x.total}</span></header>
 <div class="ocols"><div class="who"><b>${esc(x.given_name)} ${esc(x.family_name)}</b><a href="mailto:${esc(x.email)}">${esc(x.email)}</a><p>${esc(x.address)}</p><button class="copybtn" data-copy="${esc(x.address)}">Copy address</button></div>
-<ul class="oitems">${x.items.map(t=>`<li>${art(P[t.i],t.color)}<span>${esc(P[t.i].n)}<small>${esc(t.size)} × ${t.qty}</small></span></li>`).join("")}</ul></div>
+<ul class="oitems">${x.items.map(t=>`<li>${art(item(t.i),t.color)}<span>${esc(item(t.i).n)}<small>${esc(t.size)} × ${t.qty}</small></span></li>`).join("")}</ul></div>
 <div class="ofoot"><small title="${esc(new Date(x.created_at).toLocaleString())}">${ago(x.created_at)} · ${new Date(x.created_at).toLocaleString(undefined,{dateStyle:"medium",timeStyle:"short"})}</small><div class="oact"><select data-o="${esc(x.number)}" data-was="${x.status}" aria-label="Status of ${esc(x.number)}">${STATUS.map((s,k)=>`<option value="${k}"${k==x.status?" selected":""}>${s}</option>`).join("")}</select>${x.status<3?`<button class="next" data-adv="${esc(x.number)}" data-to="${x.status+1}">${NEXT[x.status]} →</button>`:""}<button data-rm="${esc(x.number)}" class="dangerline">Delete</button></div></div></article>`;
 function login(root,msg=""){
  root.innerHTML='<form id="login"><h2>Admin sign in</h2><label class="lab"><span>Password</span><input type="password" id="pw" aria-label="Admin password" autocomplete="current-password"></label><button>Sign in</button><small class="err" id="lerr" role="alert"></small><a href="/">← Back to the store</a></form>';
@@ -306,12 +345,36 @@ const SHELL=()=>`<header class="adminbar"><div><b>Manpuku Admin</b><small id="sy
 <div class="stats" id="stats"></div>
 <details class="panel" id="invd"><summary class="panelhead"><h2>Inventory</h2><span id="isum" class="isum"></span></summary>
 <div class="ictl pad"><input type="search" id="ifind" placeholder="Filter products" aria-label="Filter products"><label class="sw"><input type="checkbox" id="ilow"${ilow?" checked":""}><span>Low or sold out only</span></label></div><div id="inv"></div></details>
+<details class="panel" id="prodd"><summary class="panelhead"><h2>Products</h2></summary><div class="pad" id="prods"></div></details>
 <section class="panel" aria-labelledby="oh"><div class="panelhead"><h2 id="oh">Orders</h2><div class="ictl"><input type="search" id="find" placeholder="Search name, email or order  ( / )" aria-label="Search orders"><select id="sort" aria-label="Sort orders"><option value="new">Newest first</option><option value="old">Oldest first</option></select><button id="csv">Export CSV</button></div></div>
 <div class="tabs" id="tabs"></div><div id="olist" aria-live="polite"><p class="none">Loading orders…</p></div><div id="pg"></div></section>`;
+function paintProds(){
+ const box=$("#prods");if(!box)return;
+ box.innerHTML=`<button data-pnew>Add product</button><div id="pform"></div>`+P.map((p,i)=>`<div class="prow${p.gone?" gone":""}">${art(p)}<div><b>${p.n}</b><small>$${p.p}${p.cd?" · CD":""}${p.gone?" · removed":""}</small></div><button data-pedit="${i}" aria-label="Edit ${p.n}">Edit</button><button class="ghostbtn" data-ptoggle="${i}">${p.gone?"Restore":"Remove"}</button></div>`).join("");
+}
+function editProd(id){
+ const p=id===null?{n:"",t:"tee",p:37,c:["#1f4d36"],k:""}:P[id];let photo;
+ const box=$("#pform"),shapes={tee:"Tee",long:"Long sleeve",crew:"Crew",hoodie:"Hoodie",pants:"Pants",shorts:"Shorts"};
+ box.innerHTML=`<form class="pform"><div class="pview"></div><label>Name<input name="name" required maxlength="40" value="${p.n}"></label><label>Price ($)<input name="price" type="number" min="1" max="999" required value="${p.p}"></label><label>Shape<select name="type">${Object.entries(shapes).map(([v,l])=>`<option value="${v}"${v==p.t?" selected":""}>${l}</option>`).join("")}</select></label><label>Back print (up to 2 characters)<input name="print" value="${p.k||""}"></label><fieldset><legend>Colours</legend>${[0,1,2].map(k=>`<span><input type="checkbox" name="use${k}" aria-label="Use colour ${k+1}"${p.c[k]?" checked":""}${k?"":" disabled"}><input type="color" name="c${k}" aria-label="Colour ${k+1}" value="${p.c[k]||"#ffffff"}"></span>`).join("")}</fieldset><label>Photo instead of a drawing (optional)<input type="file" name="file" accept="image/*"></label>${p.img?'<label class="chk"><input type="checkbox" name="nophoto"><span>Remove the current photo</span></label>':""}<p class="perr" role="alert"></p><div><button>Save</button> <button type="button" class="ghostbtn" data-pcancel>Cancel</button></div></form>`;
+ const f=box.firstChild,v=n=>f.elements[n].value,colors=()=>[0,1,2].filter(k=>f.elements["use"+k].checked).map(k=>v("c"+k));
+ const preview=()=>{f.querySelector(".pview").innerHTML=(q=>art(q)+(q.img?"":art(q,q.c[0],true)))({...p,n:esc(v("name")||"New"),t:v("type"),c:colors(),k:esc(v("print")),img:photo||(f.elements.nophoto&&f.elements.nophoto.checked?"":p.img)})};
+ f.oninput=preview;preview();
+ f.elements.file.onchange=async e=>{e.stopPropagation();const file=e.target.files[0];if(!file)return;
+  try{const bmp=await createImageBitmap(file),side=Math.min(bmp.width,bmp.height),cv=document.createElement("canvas");cv.width=cv.height=600;const g=cv.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,600,600);g.drawImage(bmp,(bmp.width-side)/2,(bmp.height-side)/2,side,side,0,0,600,600);photo=cv.toDataURL("image/jpeg",.8);preview()}catch(x){f.querySelector(".perr").textContent="That file isn’t a picture this browser can read."}};
+ f.onsubmit=async e=>{e.preventDefault();e.stopPropagation();
+  const body={id,name:v("name"),price:+v("price"),type:v("type"),print:v("print"),colors:colors(),photo:photo||(f.elements.nophoto&&f.elements.nophoto.checked?"":undefined)};
+  saveProd(body,f.querySelector(".perr"))};
+ box.scrollIntoView({block:"nearest"});f.elements.name.focus()}
+// a saved change reloads the page so every list picks it up
+async function saveProd(data,err){
+ try{const r=await fetch("/api/products",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  if(r.ok){try{sessionStorage.setItem("prodopen","1")}catch(e){}location.reload();return}
+  const m=(await r.json().catch(()=>({}))).error||"Couldn’t save that.";err?err.textContent=m:toast(m)}
+ catch(e){toast("Can’t reach the store right now.")}}
 function paintInv(){
  const box=$("#inv");if(!box)return;
  const q=new Map(lastStock.map(x=>[x.i+x.size,x.qty]));
- const rows=P.map((p,i)=>{const qs=SIZES.map(s=>q.get(i+s)??0);return{p,i,qs,tot:qs.reduce((a,b)=>a+b,0),flag:qs.some(v=>v<=3)}}).filter(r=>r.p.n.toLowerCase().includes(iq)&&(!ilow||r.flag));
+ const rows=P.map((p,i)=>{const qs=SIZES.map(s=>q.get(i+s)??0);return{p,i,qs,tot:qs.reduce((a,b)=>a+b,0),flag:qs.some(v=>v<=3)}}).filter(r=>!r.p.gone&&r.p.n.toLowerCase().includes(iq)&&(!ilow||r.flag));
  box.innerHTML=rows.map(r=>`<div class="irow"><div class="iname"><b>${r.p.n}</b><small>${r.tot} in stock</small></div>${SIZES.map((s,k)=>{const v=r.qs[k];return `<div class="icell ${v==0?"out":v<=3?"low":""}"><small>${s}${v==0?" · sold out":v<=3?" · low":""}</small><span class="stepper"><button data-rs="-1" data-i="${r.i}" data-s="${s}" aria-label="One less, ${esc(r.p.n)} ${s}">−</button><input type="number" min="0" max="999" inputmode="numeric" value="${v}" data-set data-i="${r.i}" data-s="${s}" aria-label="${esc(r.p.n)} size ${s} stock"><button data-rs="1" data-i="${r.i}" data-s="${s}" aria-label="One more, ${esc(r.p.n)} ${s}">+</button></span></div>`}).join("")}</div>`).join("")||'<p class="none pad">No products match.</p>';
  if(focusSel){const el=$(focusSel);if(el)el.focus();focusSel=null}
 }
@@ -327,6 +390,7 @@ async function staff(){
  $("#fresh").hidden=true;$("#sync").textContent="Updated "+new Date().toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
  $("#stats").innerHTML=`<button class="tile" data-tile="all"><small>Orders</small><b>${d.stats.orders}</b></button><div class="tile"><small>Sales</small><b>$${d.stats.sales}</b></div><button class="tile${d.counts[0]?" hot":""}" data-tile="0"><small>To pack</small><b>${d.counts[0]}</b></button><button class="tile${out?" warn":""}" data-tile="stock"><small>Sizes sold out</small><b>${out}</b>${low?`<em>${low} running low</em>`:""}</button>`;
  $("#isum").textContent=out||low?[out&&`${out} sold out`,low&&`${low} low`].filter(Boolean).join(" · "):"All stocked";
+ if(!$("#prods").childElementCount){paintProds();try{if(sessionStorage.getItem("prodopen")){sessionStorage.removeItem("prodopen");$("#prodd").open=true}}catch(e){}}
  paintInv();
  $("#sort").value=A.sort;
  $("#tabs").innerHTML=[["All",-1,d.counts.all],...STATUS.map((s,k)=>[s,k,d.counts[k]])].map(([l,k,n])=>`<button data-st="${k}" aria-pressed="${A.status==k}">${l} <small>${n}</small></button>`).join("");
@@ -359,6 +423,10 @@ function staffPage(){
   if(t.id=="find"){clearTimeout(findT);findT=setTimeout(()=>{A.q=t.value.trim();A.page=1;load()},250)}
   if(t.id=="ifind"){iq=t.value.trim().toLowerCase();paintInv()}};
  root.onclick=async e=>{const b=e.target.closest("button");if(!b||b.disabled)return;const d=b.dataset;
+  if(d.pnew!==undefined){editProd(null);return}
+  if(d.pedit){editProd(+d.pedit);return}
+  if(d.pcancel!==undefined){$("#pform").innerHTML="";return}
+  if(d.ptoggle){const i=+d.ptoggle,p=P[i];if(!p.gone){const r=await ask({title:`Remove ${p.n}?`,text:"It leaves the shop. Past orders keep it, and you can restore it here.",yes:"Remove"});if(!r.ok)return}saveProd({id:i,removed:!p.gone});return}
   if(d.copy!==undefined){try{await navigator.clipboard.writeText(d.copy);toast("Copied.")}catch(x){toast("Couldn’t copy that.")}return}
   if(d.pg){A.page=+d.pg;await load();$("#tabs").scrollIntoView({block:"start"});return}
   if(d.st){A.status=+d.st;A.page=1;load();return}
@@ -396,12 +464,12 @@ const norm=p=>p.replace(/\.html$/,"").replace(/\/index$/,"/")||"/";
 function page(){
  const mine=++gen;
  document.body.classList.toggle("is-admin",!!$("#staff"));
- if($("#lineup"))$("#lineup").innerHTML=P.slice(0,3).map((p,i)=>`<a href="/product?id=${i}">${art(p)}</a>`).join("");
- if($("#stack"))$("#stack").innerHTML=[3,1,8,12].map((i,k)=>art(P[i],["#2b2b2b","#8fa68b","#ffffff","#2b2b2b"][k])).join("");
- if($("#tally"))$("#tally").textContent=`${P.length} pieces, ${P.filter(p=>p.cd).length} with a CD`;
+ if($("#lineup"))$("#lineup").innerHTML=LIVE().slice(0,3).map(i=>`<a href="/product?id=${i}">${art(P[i])}</a>`).join("");
+ if($("#stack"))$("#stack").innerHTML=[3,1,8,12].filter(i=>!P[i].gone).map(i=>art(P[i])).join("");
+ if($("#tally"))$("#tally").textContent=`${LIVE().length} pieces, ${CDS.length} with a CD`;
  if($("#grid"))$("#grid").innerHTML=P.map(card).join("");
  if($("#discs"))$("#discs").innerHTML=P.map((p,i)=>p.cd?card(p,i):"").join("");
- if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player">${skipBtns(i)[0]}<button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button>${skipBtns(i)[1]}<input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span>${volHTML(i)}</div><a class="btn" href="/product?id=${i}">Get the shirt · $${p.p}</a></div></article>`:"").join("");
+ if($("#albums"))$("#albums").innerHTML=P.map((p,i)=>p.cd&&!p.gone?`<article class="cdcard"><span class="cdbig" style="${cdVars(p)}"></span><div><h2>${p.cd.title}</h2><p>1. ${p.cd.name}</p><div class="player">${skipBtns(i)[0]}<button class="pp" data-pp="${i}" data-label="Play" aria-pressed="false">Play</button>${skipBtns(i)[1]}<input class="seek" type="range" min="0" max="1000" value="0" aria-label="Seek ${p.cd.name}"><span class="time">0:00</span>${volHTML(i)}</div><a class="btn" href="/product?id=${i}">Get it · $${p.p}</a></div></article>`:"").join("");
  if($(".eq"))$(".eq").innerHTML=Array.from({length:64},()=>`<i style="height:${15+Math.random()*85|0}%;animation-duration:${(.35+Math.random()*.8).toFixed(2)}s;animation-delay:-${Math.random().toFixed(2)}s"></i>`).join("");
  if($("#product"))productPage();
  $$(".grid:not(#discs)>a").forEach(l=>{const i=+l.href.split("id=")[1],d=document.createElement("div");d.className="card";l.replaceWith(d);d.innerHTML=`<button class="quick" aria-label="Add to cart" data-q="${i}">+</button>`;d.prepend(l)});
@@ -417,7 +485,7 @@ function page(){
 }
 
 /* ---------- record transition + page swapping (keeps the music going) ---------- */
-const PAGES=[["index","Home"],["shop","Shirts"],["listen","Listen"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"]];
+const PAGES=[["index","Home"],["shop","Shop"],["listen","Listen"],["cart","Cart"],["track","Track"],["faq","FAQ"],["contact","Contact"],["privacy","Privacy"]];
 const at=u=>{const f=(new URL(u,location.href).pathname.split("/").pop()||"index").replace(".html","");return Math.max(0,PAGES.findIndex(p=>p[0]==(f=="product"?"shop":f)))};
 const deck=document.createElement("div");deck.className="deck";deck.setAttribute("aria-hidden","true");
 deck.innerHTML='<div class="lp"><i></i><div class="wheel">'+PAGES.map((p,i)=>`<b style="--a:${225+i*36}deg">${p[1]}</b>`).join("")+'</div></div>';

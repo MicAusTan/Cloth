@@ -1,7 +1,8 @@
-const { sql } = require('./_lib');
+const { sql, ensureStock } = require('./_lib');
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   try {
+    await ensureStock();
     // only rows below the per-order limit matter; everything else is treated as "plenty"
     const rows = await sql`SELECT product_id, size, qty FROM stock WHERE qty < 10`;
     res.json({
